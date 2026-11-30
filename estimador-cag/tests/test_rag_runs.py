@@ -1,12 +1,15 @@
 """Tests of the persisted structure-and-hours wizard."""
 
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
+from generation.agentic.recovery import RecoveryResult
 from generation.rag.schemas import EstimationQuery
 from generation.rag.wizard import (
     CostModule,
+    HourRange,
     StructureEstimate,
     StructureRequest,
     TaskHours,
@@ -113,3 +116,166 @@ async def test_confirmation_requires_hours_stage(store):
     run = await rag_runs.create_run("x" * 200)
     with pytest.raises(rag_runs.RunStepConflict):
         await rag_runs.verify(run.id, [])
+
+
+async def test_agent_structure_uses_selected_profile_and_keeps_trace(store, monkeypatch):
+    profile = SimpleNamespace(
+        id=4, name="Careful", model="gpt-5-mini", reasoning_effort="low",
+        persona="Be conservative.", max_iterations=4,
+    )
+    monkeypatch.setattr(rag_runs.agent_profiles, "get_profile", lambda _id: profile)
+    monkeypatch.setattr(
+        rag_runs, "get_settings",
+        lambda: SimpleNamespace(
+            OPENAI_API_KEY="key",
+            GENERATION_MODEL="gpt-5",
+            GENERATION_REASONING_EFFORT="high",
+        ),
+    )
+    observed = {}
+
+    async def structure(_query, **kwargs):
+        observed.update(kwargs)
+        return StructureEstimate(
+            confidence="medium", reasoning="profiled",
+            modules=[{"name": "Checkout", "tasks": [{"name": "Payment"}]}],
+        )
+
+    monkeypatch.setattr(rag_runs, "generate_structure", structure)
+    run = await rag_runs.create_run("x" * 200)
+    run = await rag_runs.generate_with_agent(run.id, profile.id)
+    assert observed == {
+        "model_override": "gpt-5-mini",
+        "reasoning_effort": "low",
+        "persona": "Be conservative.",
+    }
+    assert run.generation["agent_profile"] == {"id": 4, "name": "Careful"}
+    assert run.generation["agent_trace"]["steps"][0]["tool"] == "generate_structure"
+
+
+async def test_agent_hours_only_replaces_flagged_tasks_after_validation(store, monkeypatch):
+    profile = SimpleNamespace(
+        id=4, name="Careful", model="gpt-5-mini", reasoning_effort="low",
+        persona="Be conservative.", max_iterations=4, search_top_k=8,
+        search_distance_threshold=0.3,
+    )
+    monkeypatch.setattr(rag_runs.agent_profiles, "get_profile", lambda _id: profile)
+    monkeypatch.setattr(
+        rag_runs, "get_settings",
+        lambda: SimpleNamespace(
+            OPENAI_API_KEY="key",
+            GENERATION_MODEL="gpt-5",
+            GENERATION_REASONING_EFFORT="high",
+        ),
+    )
+    monkeypatch.setattr(rag_runs, "get_llm_wrapper", lambda: object())
+    base = [
+        TaskHours(module="Checkout", task="Cart", has_match=False),
+        TaskHours(
+            module="Checkout", task="Payment", has_match=True,
+            estimated_hours=40, reliability=0.8,
+        ),
+        TaskHours(
+            module="Checkout", task="Shipping", has_match=True,
+            estimated_hours=12, reliability=0.2,
+        ),
+        TaskHours(
+            module="Checkout", task="Tax", has_match=True,
+            estimated_hours=8, reliability=0.6,
+            hours_range=HourRange(low=4, high=16, reason="Conflicting sources."),
+        ),
+    ]
+
+    async def estimate(request):
+        assert request.top_k == 8
+        assert request.distance_threshold == 0.3
+        return base
+
+    seen = {}
+
+    async def recover(tasks, **kwargs):
+        seen["tasks"] = [(task.module, task.task, task.reason) for task in tasks]
+        seen["config"] = (
+            kwargs["model"], kwargs["reasoning_effort"], kwargs["max_iterations"],
+            kwargs["persona"],
+        )
+        return RecoveryResult(
+            derivations={
+                ("Checkout", "Cart"): {
+                    "estimated_hours": 32,
+                    "reliability": 0.7,
+                    "dispersion": 0.1,
+                    "neighbors": [{
+                        "source_id": 12, "budget_id": "B-12",
+                        "estimated_hours": 32, "distance": 0.2,
+                    }],
+                },
+            },
+            validated=True,
+            iterations=3,
+        )
+
+    monkeypatch.setattr(rag_runs, "estimate_tasks", estimate)
+    monkeypatch.setattr(rag_runs, "run_task_hours_recovery_agent", recover)
+    run = await rag_runs.create_run("x" * 200)
+    run = await rag_runs.generate(run.id)
+    request = StructureRequest(modules=[{
+        "name": "Checkout",
+        "tasks": [
+            {"name": "Cart"}, {"name": "Payment"},
+            {"name": "Shipping"}, {"name": "Tax"},
+        ],
+    }])
+    run = await rag_runs.estimate_hours_with_agent(run.id, request, profile.id)
+    results = run.task_hours["tasks"]
+    assert results[0]["estimated_hours"] == 32
+    assert results[0]["neighbors"][0]["source_id"] == 12
+    assert results[1]["estimated_hours"] == 40
+    assert seen["tasks"] == [
+        ("Checkout", "Cart", "no historical match"),
+        ("Checkout", "Shipping", "low retrieval reliability"),
+        ("Checkout", "Tax", "contradictory historical estimates"),
+    ]
+    assert seen["config"] == ("gpt-5-mini", "low", 4, "Be conservative.")
+    assert run.task_hours["agent_recovery"]["recovered_tasks"] == [
+        {"module": "Checkout", "task": "Cart"}
+    ]
+
+
+async def test_agent_hours_does_not_apply_unvalidated_recovery(store, monkeypatch):
+    monkeypatch.setattr(
+        rag_runs, "get_settings",
+        lambda: SimpleNamespace(
+            OPENAI_API_KEY="key",
+            GENERATION_MODEL="gpt-5",
+            GENERATION_REASONING_EFFORT="high",
+        ),
+    )
+    monkeypatch.setattr(rag_runs, "get_llm_wrapper", lambda: object())
+
+    async def estimate(_request):
+        return [TaskHours(module="Checkout", task="Cart", has_match=False)]
+
+    async def recover(_tasks, **_kwargs):
+        return RecoveryResult(
+            derivations={
+                ("Checkout", "Cart"): {
+                    "estimated_hours": 32,
+                    "reliability": 0.7,
+                    "dispersion": 0.1,
+                    "neighbors": [],
+                },
+            },
+            validated=False,
+        )
+
+    monkeypatch.setattr(rag_runs, "estimate_tasks", estimate)
+    monkeypatch.setattr(rag_runs, "run_task_hours_recovery_agent", recover)
+    run = await rag_runs.create_run("x" * 200)
+    run = await rag_runs.generate(run.id)
+    request = StructureRequest(modules=[{
+        "name": "Checkout", "tasks": [{"name": "Cart"}],
+    }])
+    run = await rag_runs.estimate_hours_with_agent(run.id, request, None)
+    assert run.task_hours["tasks"][0]["has_match"] is False
+    assert run.task_hours["tasks"][0]["estimated_hours"] is None

@@ -24,6 +24,7 @@ if _SRC.is_dir():
 
 from config import get_settings  # noqa: E402
 from persistence.models import (  # noqa: E402, F401
+    AgentProfileRow,
     Base,
     ChunkingComparisonRow,
     EstimationRow,

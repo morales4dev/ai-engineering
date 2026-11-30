@@ -7,6 +7,7 @@ import math
 import httpx
 import pandas as pd
 import streamlit as st
+
 from generation.rag.schemas import GroundedEstimate
 
 
@@ -170,6 +171,16 @@ def _modules(rows: list[dict], *, cost: bool) -> list[dict]:
     return list(modules.values())
 
 
+def _profile_options(profiles: list[dict]) -> tuple[list[str], dict[str, dict | None]]:
+    options = ["Server defaults"]
+    values: dict[str, dict | None] = {options[0]: None}
+    for profile in profiles:
+        label = profile["name"] + (" (default)" if profile.get("is_default") else "")
+        options.append(label)
+        values[label] = profile
+    return options, values
+
+
 def render_wizard(endpoint: str, api_key: str | None) -> None:
     st.subheader("RAG Wizard")
     st.caption("Transcript → structure → human review → task hours → confirmation.")
@@ -179,11 +190,12 @@ def render_wizard(endpoint: str, api_key: str | None) -> None:
 
     st.session_state.setdefault("rag_run", None)
     st.session_state.setdefault("rag_run_revision", 0)
+    agent_endpoint = endpoint.rsplit("/runs", 1)[0] + "/agent"
 
-    def call(method: str, path: str = "", payload: dict | None = None, timeout: int = 60):
+    def request(method: str, url: str, payload: dict | None = None, timeout: int = 60):
         try:
             response = httpx.request(
-                method, endpoint + path, headers={"X-API-Key": api_key},
+                method, url, headers={"X-API-Key": api_key},
                 json=payload, timeout=httpx.Timeout(timeout, connect=10),
             )
             response.raise_for_status()
@@ -193,6 +205,12 @@ def render_wizard(endpoint: str, api_key: str | None) -> None:
         except (httpx.HTTPError, ValueError) as exc:
             st.error(f"Could not use the RAG API: {exc}")
         return None
+
+    def call(method: str, path: str = "", payload: dict | None = None, timeout: int = 60):
+        return request(method, endpoint + path, payload, timeout)
+
+    def call_agent(method: str, path: str, payload: dict | None = None, timeout: int = 60):
+        return request(method, agent_endpoint + path, payload, timeout)
 
     def update(body):
         if not isinstance(body, dict):
@@ -230,6 +248,23 @@ def render_wizard(endpoint: str, api_key: str | None) -> None:
     if run:
         run_id = run["id"]
         revision = st.session_state.rag_run_revision
+        profiles = call_agent("GET", "/profiles")
+        profiles = profiles if isinstance(profiles, list) else []
+        profile_options, profile_values = _profile_options(profiles)
+        default_profile = next(
+            (profile for profile in profiles if profile.get("is_default")), None
+        )
+        default_label = (
+            f"{default_profile['name']} (default)" if default_profile else "Server defaults"
+        )
+        selected_label = st.selectbox(
+            "Agent profile for the two AI stages",
+            profile_options,
+            index=profile_options.index(default_label),
+            key=f"rag_agent_profile_{run_id}",
+        )
+        selected_profile = profile_values[selected_label]
+        profile_id = selected_profile.get("id") if selected_profile else None
         with st.expander("Original transcript"):
             st.write(run["transcript"])
         st.markdown("#### 1. Reformulation")
@@ -244,13 +279,32 @@ def render_wizard(endpoint: str, api_key: str | None) -> None:
                 update(body)
 
         st.markdown("#### 2. Generate structure")
-        if st.button("Generate / regenerate structure", key=f"rag_generate_{run_id}"):
+        standard_column, agent_column = st.columns(2)
+        if standard_column.button(
+            "Generate structure", key=f"rag_generate_{run_id}"
+        ):
             with st.spinner("Generating structure…"):
                 body = call("POST", f"/{run_id}/generate", timeout=600)
             if body is not None:
                 update(body)
+        if agent_column.button(
+            "Generate with agent profile", key=f"rag_generate_agent_{run_id}"
+        ):
+            with st.spinner("Generating structure with the selected profile…"):
+                body = call(
+                    "POST",
+                    f"/{run_id}/generate/agent",
+                    {"profile_id": profile_id},
+                    timeout=600,
+                )
+            if body is not None:
+                update(body)
         generation = (run.get("generation") or {}).get("estimate") or {}
         if generation:
+            agent_trace = (run.get("generation") or {}).get("agent_trace")
+            if agent_trace:
+                with st.expander("Structure generation details"):
+                    st.json(agent_trace)
             st.caption(f"Structure confidence: {generation.get('confidence', 'unknown')}")
             st.write(generation.get("reasoning", ""))
             if generation.get("insufficient_context_explanation"):
@@ -280,7 +334,8 @@ def render_wizard(endpoint: str, api_key: str | None) -> None:
                     }
                 else:
                     st.caption("Uses the current values in Settings → Retrieval.")
-            if st.button("Estimate hours", key=f"rag_hours_{run_id}"):
+            hours_standard, hours_agent = st.columns(2)
+            if hours_standard.button("Estimate hours", key=f"rag_hours_{run_id}"):
                 try:
                     modules = _modules(edited.to_dict(orient="records"), cost=False)
                 except ValueError as exc:
@@ -289,6 +344,26 @@ def render_wizard(endpoint: str, api_key: str | None) -> None:
                     with st.spinner("Searching historical tasks…"):
                         payload = {"modules": modules, **search_options}
                         body = call("POST", f"/{run_id}/hours", payload, timeout=600)
+                    if body is not None:
+                        update(body)
+            if hours_agent.button(
+                "Estimate and recover weak matches",
+                key=f"rag_hours_agent_{run_id}",
+            ):
+                try:
+                    modules = _modules(edited.to_dict(orient="records"), cost=False)
+                except ValueError as exc:
+                    st.error(str(exc))
+                else:
+                    with st.spinner("Estimating hours and recovering weak matches…"):
+                        payload = {
+                            "modules": modules,
+                            "profile_id": profile_id,
+                            **search_options,
+                        }
+                        body = call(
+                            "POST", f"/{run_id}/hours/agent", payload, timeout=600
+                        )
                     if body is not None:
                         update(body)
 
@@ -316,6 +391,23 @@ def render_wizard(endpoint: str, api_key: str | None) -> None:
                     )
                     with st.expander(f"Neighbors: {result['module']} / {result['task']}"):
                         st.dataframe(result.get("neighbors", []), hide_index=True)
+            recovery = task_hours.get("agent_recovery")
+            if recovery:
+                with st.expander("Agent recovery details"):
+                    if not recovery.get("flagged_tasks"):
+                        st.write("The standard estimates did not need agent recovery.")
+                    else:
+                        st.write("Flagged tasks:", recovery["flagged_tasks"])
+                        st.write("Recovered tasks:", recovery.get("recovered_tasks", []))
+                    for step in recovery.get("steps", []):
+                        st.markdown(
+                            f"**Step {step['step']} · {step['tool']}** — "
+                            f"{step.get('reasoning_summary') or 'No reasoning summary'}"
+                        )
+                        st.json({
+                            "arguments": step.get("tool_args"),
+                            "observation": step.get("observation"),
+                        })
 
             st.markdown("#### 5. Confirm hours and rates")
             adjusted = run.get("adjusted_breakdown") or {}

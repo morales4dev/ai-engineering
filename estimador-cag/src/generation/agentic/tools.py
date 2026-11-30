@@ -150,7 +150,12 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
 RetrievalBackend = Callable[[SearchArgs], Awaitable[list[dict[str, Any]]]]
 
 
-async def real_retrieval(args: SearchArgs) -> list[dict[str, Any]]:
+async def real_retrieval(
+    args: SearchArgs,
+    *,
+    top_k: int | None = None,
+    distance_threshold: float | None = None,
+) -> list[dict[str, Any]]:
     """Adapt the existing hybrid retriever and reranker to the agent."""
     from config import get_settings
     from dependencies import get_embedder
@@ -168,8 +173,12 @@ async def real_retrieval(args: SearchArgs) -> list[dict[str, Any]]:
         query_text=args.query,
         search_mode="hybrid",
         rerank=True,
-        top_k=settings.RETRIEVAL_TOP_K,
-        distance_threshold=settings.RETRIEVAL_DISTANCE_THRESHOLD,
+        top_k=top_k if top_k is not None else settings.RETRIEVAL_TOP_K,
+        distance_threshold=(
+            distance_threshold
+            if distance_threshold is not None
+            else settings.RETRIEVAL_DISTANCE_THRESHOLD
+        ),
         sectors=filters.sectors,
         project_year_min=filters.project_year_min,
         project_year_max=filters.project_year_max,

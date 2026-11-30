@@ -1,24 +1,26 @@
-import structlog
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
+import structlog
 from fastapi import FastAPI, Request
+
 # from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 
 from config import get_settings
-from routers.embeddings import router as embeddings_router
-from routers.search import router as search_router
+from routers.agentic import router as agentic_router
 from routers.config import router as config_router
+from routers.corpus_index import router as corpus_index_router
+from routers.embeddings import router as embeddings_router
 from routers.estimations import router as estimations_router
 from routers.ingestion import router as ingestion_router
-from routers.sessions import router as sessions_router
+from routers.rag_estimate import router as rag_estimate_router
+from routers.rag_runs import router as rag_runs_router
 from routers.rate_limiting import limiter, rate_limit_exceeded_handler
 from routers.retrieval import router as retrieval_router
 from routers.retrieval_advanced import router as retrieval_advanced_router
-from routers.rag_estimate import router as rag_estimate_router
-from routers.rag_runs import router as rag_runs_router
-from routers.corpus_index import router as corpus_index_router
+from routers.search import router as search_router
+from routers.sessions import router as sessions_router
 from services.history import init_db
 
 
@@ -125,6 +127,7 @@ app.include_router(retrieval_router)
 app.include_router(retrieval_advanced_router)
 app.include_router(rag_estimate_router)
 app.include_router(rag_runs_router)
+app.include_router(agentic_router)
 app.include_router(corpus_index_router)
 
 

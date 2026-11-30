@@ -48,6 +48,68 @@ def test_existing_run_renders_structure_and_cost_editors(monkeypatch):
     assert any("Hours is required" in warning.value for warning in app.warning)
 
 
+def test_agent_wizard_uses_selected_saved_profile(monkeypatch):
+    import httpx
+
+    calls = []
+    initial = {
+        "id": 9,
+        "status": "reformulated",
+        "current_step": "reformulation",
+        "transcript": "x" * 100,
+        "reformulation": {"query": {"function": "store"}},
+        "generation": {},
+        "structure": {},
+        "task_hours": {},
+        "adjusted_breakdown": {},
+    }
+
+    def request(method, url, **kwargs):
+        calls.append((method, url, kwargs))
+        if url.endswith("/agent/profiles"):
+            return httpx.Response(
+                200,
+                request=httpx.Request(method, url),
+                json=[{
+                    "id": 6,
+                    "name": "Careful",
+                    "is_default": True,
+                }],
+            )
+        if url.endswith("/runs"):
+            return httpx.Response(200, request=httpx.Request(method, url), json=[])
+        if url.endswith("/runs/9/generate/agent"):
+            return httpx.Response(
+                200,
+                request=httpx.Request(method, url),
+                json={
+                    **initial,
+                    "status": "generated",
+                    "generation": {
+                        "estimate": {"confidence": "medium", "reasoning": "brief"},
+                        "agent_profile": {"id": 6, "name": "Careful"},
+                        "agent_trace": {"steps": [], "iterations": 1},
+                    },
+                    "structure": {"modules": []},
+                },
+            )
+        raise AssertionError(f"Unexpected request: {method} {url}")
+
+    monkeypatch.setattr("wizard_ui.httpx.request", request)
+    app = AppTest.from_string(
+        "from wizard_ui import render_wizard\n"
+        "render_wizard('http://test/v1/estimate/runs', 'key')"
+    )
+    app.session_state["rag_run"] = initial
+    app.run()
+    assert not app.exception
+    next(button for button in app.button if button.label == "Generate with agent profile").click().run()
+    assert not app.exception
+    generation_call = next(call for call in calls if call[1].endswith("/runs/9/generate/agent"))
+    assert generation_call[2]["json"] == {"profile_id": 6}
+    assert any("Structure generation details" in item.label for item in app.expander)
+
+
 def test_grounded_panel_uses_http_and_displays_sources_and_missing_data(monkeypatch):
     import httpx
 
