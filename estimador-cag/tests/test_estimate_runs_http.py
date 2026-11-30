@@ -51,6 +51,40 @@ def test_wizard_auth_and_end_to_end(client):
     assert client.post(f"/v1/estimate/runs/{run_id}/retrieve", headers=headers).status_code == 404
 
 
+def test_agent_wizard_endpoints_use_selected_profile(client, store, monkeypatch):
+    observed = []
+
+    async def generate(run_id, profile_id):
+        observed.append(("generate", run_id, profile_id))
+        return store.get(run_id)
+
+    async def hours(run_id, payload, profile_id):
+        observed.append(("hours", run_id, profile_id, payload.top_k))
+        return store.get(run_id)
+
+    monkeypatch.setattr(rag_runs, "generate_with_agent", generate)
+    monkeypatch.setattr(rag_runs, "estimate_hours_with_agent", hours)
+    headers = {"X-API-Key": "estimate"}
+    store.insert(transcript="x" * 200)
+    generated = client.post(
+        "/v1/estimate/runs/1/generate/agent",
+        json={"profile_id": 3},
+        headers=headers,
+    )
+    estimated = client.post(
+        "/v1/estimate/runs/1/hours/agent",
+        json={
+            "profile_id": 3,
+            "top_k": 8,
+            "modules": [{"name": "Checkout", "tasks": [{"name": "Payment"}]}],
+        },
+        headers=headers,
+    )
+    assert generated.status_code == 200
+    assert estimated.status_code == 200
+    assert observed == [("generate", 1, 3), ("hours", 1, 3, 8)]
+
+
 def test_one_shot_stays_available(client, monkeypatch):
     async def estimate(transcript, idempotency_key=None):
         return Estimate(confidence="insufficient", reasoning="no evidence",

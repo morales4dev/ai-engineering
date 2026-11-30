@@ -335,7 +335,7 @@ estimador-cag/
 ├── tests/
 ├── scripts/                    # preflight_s06, demo_cleaning, demo_pii, compare.py, compare_chunkers.py, query_examples.py
 ├── docs/                       # oneshot sequence + session notes
-├── streamlit_app.py            # New + Conversational + Recent + Chunking Lab + Ajustes
+├── streamlit_app.py            # New + Conversational + Recent + Chunking Lab + Agent Console + Ajustes
 ├── Dockerfile
 ├── docker-compose.yml
 ├── pyproject.toml
@@ -783,10 +783,13 @@ pipeline and PostgreSQL persistence; Streamlit is an HTTP-only client.
 Start the API and Streamlit as described above, then open the **RAG Wizard**
 tab. Paste or upload a UTF-8 `.txt` transcript, generate a structure, review
 its modules and tasks, estimate hours from similar historical tasks, then edit
-hours and hourly rates and confirm. FastAPI persists the steps, and the server
-recalculates the final total. Re-running an earlier stage clears later results.
-Tasks without a sufficiently close vector match need manual hours. The
-similarity/agreement score is not a calibrated probability.
+hours and hourly rates and confirm. You can use the standard generation and
+retrieval, or select a saved agent profile for structure generation and a second
+search on tasks with no match, contradictory results or low reliability. The
+agent only uses historical task references; unsupported tasks remain unresolved.
+FastAPI persists the steps, and the server recalculates the final total.
+Re-running an earlier stage clears later results. The similarity/agreement score
+is not a calibrated probability.
 
 The migration marks existing Session 9 wizard records `legacy` without deleting
 or converting them. The new wizard lists and edits only Session 10 records.
@@ -1191,16 +1194,22 @@ The endpoint is in [`retrieval_advanced.py`](src/routers/retrieval_advanced.py);
 coordinates its stages, and [`search_pipeline.py`](src/generation/rag/retrieval/search_pipeline.py)
 performs the collection searches.
 
-## Session 12 pre-work
+## Session 12
 
-The manual estimation agent runs separately from the existing API and
-Streamlit flows. It uses Responses through `LLMWrapper`, searches the existing
-hybrid retrieval pipeline with reranking, calculates hours deterministically
-(median plus 15% contingency), and validates the result. Unreferenced
-components are flagged, not assigned invented hours. Validation warnings and
-missing model reasoning summaries are reported explicitly. A run with
-validation issues exits with a non-zero status while retaining its estimate
-and trace for review.
+The original manual estimation agent is still available as a CLI. The Session
+12 adaptation also exposes it through a protected API endpoint and the
+Streamlit **Agent Console**. It uses Responses through `LLMWrapper`, searches
+the existing hybrid retrieval pipeline with reranking, calculates hours
+deterministically (median plus 15% contingency), and validates the result.
+Unreferenced components are flagged, not assigned invented hours. Validation
+warnings and missing model reasoning summaries are reported explicitly.
+
+The RAG Wizard also offers the instructor's two-stage flow: generate a proposed
+structure for human review, then estimate task hours and let the agent search
+again only for weak or conflicting matches. Saved profiles can guide both
+stages, and the Wizard shows the agent's recovery trace. The standard Wizard
+buttons remain available; the full-estimate Agent Console is still a separate
+option.
 
 With the required services, OpenAI access and historical data available, run:
 
@@ -1215,4 +1224,23 @@ and preserves their trace when `--out` is provided. Review sources, scope,
 validation warnings and missing reasoning summaries before accepting the
 result. The [manual plan](docs/pre-sesion12-plan.md) covers setup, checks and
 troubleshooting.
+
+## Session 12 Agent Console
+
+The Streamlit **Agent Console** exposes the full-estimate Session 12 tool loop.
+Create named profiles with a model, reasoning effort, search limits, persona
+and optional avatar; profiles are stored in PostgreSQL and can be selected in
+the Agent Console or the RAG Wizard. The Console trace shows each tool call and
+observation alongside the calculated estimate; the Wizard shows its structure
+generation details and the targeted recovery trace.
+
+Apply database migrations before using profile management:
+
+```bash
+uv run --no-sync alembic upgrade head
+```
+
+The agent requires `OPENAI_API_KEY`, an available OpenAI Responses model and
+the estimate API key. Persona text can adjust the agent's priorities, but the
+grounding and validation rules remain part of the system prompt.
 

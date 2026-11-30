@@ -1,6 +1,6 @@
 # Evolución del estimador-cag
 
-Cronología de cambios de producto/arquitectura, leída desde `main` y las ramas de trabajo (`pre-session-08`, `session_08_forense`, `session_09_forense`, `session-10/pre-work`, `session_10_forense` y `session-11/pre-work` incluidas).
+Cronología de cambios de producto/arquitectura, leída desde `main` y las ramas de trabajo (`pre-session-08`, `session_08_forense`, `session_09_forense`, `session-10/pre-work`, `session_10_forense`, `session-11/pre-work` y `session-12/pre-work` incluidas).
 
 | Columna | Significado |
 |---|---|
@@ -31,6 +31,8 @@ Nombres de evento (como en las ramas, salvo `v2` y `sesion-02`, que no fueron ra
 - `pre_sesion_10` — mejora del retrieval RAG: búsqueda híbrida, reranking y evaluación (rama `session-10/pre-work`)
 - `session_10_forense` — integración live de la sesión 10 (wizard de horas, recuperación avanzada y ajustes)
 - `pre_sesion_11` — citación verificable por tarea y evaluación de generación con RAGAS (rama `session-11/pre-work`)
+- `pre_sesion_12` — agente manual de estimación completa por transcripción (rama `session-12/pre-work`)
+- `sesion_12_forense` — adaptación de `session_12_live`: Agent Console, perfiles guardados y flujo de dos fases integrado en el RAG Wizard
 
 No entra `session1/` (ejercicios sueltos, no son el estimador).
 
@@ -153,3 +155,9 @@ No entra `session1/` (ejercicios sueltos, no son el estimador).
 | pre_sesion_11              | [x]     | Cinco consultas de evaluación de generación con respuestas de referencia, conservando el conjunto anterior de evaluación de recuperación |                    |
 | pre_sesion_11              | [x]     | Evaluación RAGAS de fidelidad de la respuesta, relevancia, precisión del contexto y cobertura del contexto, con resultados por consulta y promedios |                    |
 | pre_sesion_11              | [x]     | Respuestas y fuentes guardadas para repetir la evaluación sin regenerar las estimaciones; los resultados incompletos o inválidos no se convierten en una tabla aparentemente correcta |                    |
+| pre_sesion_12              | [x]     | Agente manual de una sola ejecución: descompone la transcripción, busca referencias por componente, calcula horas de forma determinista y valida; conserva una traza y sigue disponible por CLI |                    |
+| sesion_12_forense          | [x]     | Agent Console en Streamlit y API para ejecutar el agente de estimación completa y revisar el resultado y su traza |                    |
+| sesion_12_forense          | [x]     | Perfiles de agente con alta, edición y borrado; guardan modelo, esfuerzo, límites de búsqueda, instrucciones, avatar opcional y perfil predeterminado en PostgreSQL |                    |
+| sesion_12_forense          | [x]     | Selección de perfil en Agent Console y RAG Wizard: aplica modelo, esfuerzo, instrucciones y límites de búsqueda a las etapas compatibles |                    |
+| sesion_12_forense          | [x]     | Flujo agéntico de dos fases en el RAG Wizard: genera una estructura para revisión humana y recupera de nuevo solo tareas sin match, contradictorias o con baja fiabilidad |                    |
+| sesion_12_forense          | [x]     | Recuperación de horas basada en referencias históricas verificadas y cálculo determinista; conserva las tareas sin evidencia como pendientes y muestra la traza de búsqueda |                    |

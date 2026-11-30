@@ -311,7 +311,7 @@ class LLMWrapper:
         instructions: str,
         input_items: Any,
         tools: list[dict[str, Any]],
-        response_model: type[T],
+        response_model: type[T] | None,
         model: str,
         reasoning_effort: ReasoningEffort,
         previous_response_id: str | None = None,
@@ -325,6 +325,7 @@ class LLMWrapper:
             raise ValueError("Agent Responses calls require OPENAI_API_KEY.")
         started = time.perf_counter()
         try:
+            response_format = {"text_format": response_model} if response_model else {}
             response = litellm.responses(
                 model=target_model,
                 custom_llm_provider="openai",
@@ -337,7 +338,7 @@ class LLMWrapper:
                 input=input_items,
                 previous_response_id=previous_response_id,
                 tools=tools,
-                text_format=response_model,
+                **response_format,
                 max_output_tokens=max_tokens,
                 reasoning={"effort": reasoning_effort, "summary": "auto"},
                 store=True,

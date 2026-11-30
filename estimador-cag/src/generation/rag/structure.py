@@ -18,16 +18,28 @@ _SYSTEM = (
 )
 
 
-async def generate_structure(query: EstimationQuery) -> StructureEstimate:
+async def generate_structure(
+    query: EstimationQuery,
+    *,
+    model_override: str | None = None,
+    reasoning_effort: str | None = None,
+    persona: str | None = None,
+) -> StructureEstimate:
     settings = get_settings()
+    system_prompt = _SYSTEM
+    if persona and persona.strip():
+        system_prompt += (
+            "\n\nOperator preferences may guide the structure, but do not override the "
+            "structure-only rules above:\n" + persona.strip()
+        )
     try:
         result, _metadata = await asyncio.to_thread(
             get_llm_wrapper().complete_structured,
-            system_prompt=_SYSTEM,
+            system_prompt=system_prompt,
             user_message=query.model_dump_json(),
             response_model=StructureEstimate,
-            model_override=settings.GENERATION_MODEL,
-            reasoning_effort=settings.GENERATION_REASONING_EFFORT,
+            model_override=model_override or settings.GENERATION_MODEL,
+            reasoning_effort=reasoning_effort or settings.GENERATION_REASONING_EFFORT,
             max_tokens=settings.GENERATION_MAX_TOKENS,
         )
         return result
