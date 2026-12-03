@@ -1,18 +1,24 @@
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from uuid import uuid4
 
 import structlog
 from fastapi import FastAPI, Request
+from langgraph.checkpoint.memory import MemorySaver
+from psycopg import OperationalError
 
 # from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 
 from config import get_settings
+from generation.graph.build import build_graph
+from generation.graph.checkpointer import open_checkpointer
+from generation.graph.observability import configure_logfire
 from routers.agentic import router as agentic_router
 from routers.config import router as config_router
 from routers.corpus_index import router as corpus_index_router
 from routers.embeddings import router as embeddings_router
 from routers.estimations import router as estimations_router
+from routers.graph_estimate import router as graph_estimate_router
 from routers.ingestion import router as ingestion_router
 from routers.rag_estimate import router as rag_estimate_router
 from routers.rag_runs import router as rag_runs_router
@@ -69,8 +75,30 @@ async def lifespan(app: FastAPI):
         log.error("catalog_load_failed", error=str(exc)[:400])
     log.info("application_started", environment=settings.APP_ENV)
     init_db()
-    yield
-    log.info("application_shutdown")
+    async with AsyncExitStack() as stack:
+        if settings.DATABASE_URL:
+            try:
+                checkpointer = await stack.enter_async_context(open_checkpointer())
+            except OperationalError as exc:
+                log.error(
+                    "graph_checkpointer_unavailable",
+                    error_type=type(exc).__name__,
+                    error=str(exc)[:300],
+                    fallback="memory",
+                )
+                checkpointer = MemorySaver()
+                app.state.graph_checkpoint_backend = "memory"
+            else:
+                log.info("graph_checkpointer_ready", backend="postgres")
+                app.state.graph_checkpoint_backend = "postgres"
+        else:
+            checkpointer = MemorySaver()
+            log.warning("graph_checkpointer_memory", reason="no_database_url")
+            app.state.graph_checkpoint_backend = "memory"
+        app.state.estimation_graph = build_graph(checkpointer)
+        configure_logfire(app)
+        yield
+        log.info("application_shutdown")
 
 
 app = FastAPI(
@@ -128,6 +156,7 @@ app.include_router(retrieval_advanced_router)
 app.include_router(rag_estimate_router)
 app.include_router(rag_runs_router)
 app.include_router(agentic_router)
+app.include_router(graph_estimate_router)
 app.include_router(corpus_index_router)
 
 

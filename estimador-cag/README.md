@@ -1244,3 +1244,27 @@ The agent requires `OPENAI_API_KEY`, an available OpenAI Responses model and
 the estimate API key. Persona text can adjust the agent's priorities, but the
 grounding and validation rules remain part of the system prompt.
 
+## Session 13 — Sequential LangGraph
+
+The **LangGraph** tab runs a five-node sequential flow inside the AI service:
+extract requirements, classify components, search historical budgets one at a
+time, calculate the estimate with the Session 12 median-plus-contingency tool,
+and validate the result. The protected `POST /v1/estimate/graph` endpoint leaves
+the existing estimation endpoints unchanged and returns the structured estimate,
+`status`, intermediate state, and a per-node execution trace.
+
+The API uses the existing `DATABASE_URL` for LangGraph's Postgres checkpointer.
+On startup it creates the checkpointer tables in the same PostgreSQL database
+as the project data. For local API-only runs without a database URL, the graph
+uses an in-memory checkpointer. Set `LOGFIRE_TOKEN` to export the HTTP request
+and five node spans to Pydantic Logfire; the Streamlit trace remains available
+in the endpoint response either way.
+
+Start the existing PostgreSQL/API/Streamlit stack, open the **LangGraph** tab, and run
+the preloaded complex transcript. The full state and each node's summary appear
+with the result. Run the focused offline tests with:
+
+```bash
+uv run pytest tests/test_graph.py tests/test_graph_endpoint.py tests/test_graph_ui.py
+```
+

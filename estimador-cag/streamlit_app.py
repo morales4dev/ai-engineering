@@ -18,6 +18,7 @@ import streamlit as st  # noqa: E402
 from agent_ui import render_agent_console  # noqa: E402
 from config import get_settings  # noqa: E402
 from corpus_ui import render_corpus  # noqa: E402
+from graph_ui import render_graph_console  # noqa: E402
 from schemas.estimation import (  # noqa: E402
     OUT_OF_SCOPE_PREFIX,
     DetailLevel,
@@ -49,6 +50,7 @@ RETRIEVAL_CONFIG_ENDPOINT = f"{API_BASE_URL}/api/v1/config/retrieval"
 RAG_RUNS_ENDPOINT = f"{API_BASE_URL}/v1/estimate/runs"
 GROUNDED_ESTIMATE_ENDPOINT = f"{API_BASE_URL}/v1/estimate/from-transcript"
 AGENT_ENDPOINT = f"{API_BASE_URL}/v1/estimate/agent"
+GRAPH_ENDPOINT = f"{API_BASE_URL}/v1/estimate/graph"
 COMPARE_TIMEOUT_SECONDS = 600
 
 # Same six canned strings as data/test_queries.json. Hardcoded: they are demo
@@ -560,10 +562,20 @@ st.caption(
     "One-shot form, a conversational session, a saved estimation, the chunking lab, or Ajustes."
 )
 
-new_tab, conv_tab, history_tab, lab_tab, rag_tab, agent_tab, corpus_tab, ajustes_tab = st.tabs(
+(
+    new_tab,
+    conv_tab,
+    history_tab,
+    lab_tab,
+    rag_tab,
+    agent_tab,
+    graph_tab,
+    corpus_tab,
+    ajustes_tab,
+) = st.tabs(
     [
         "New estimation", "Conversational", "Recent", "Chunking Lab",
-        "RAG Wizard", "Agent Console", "Corpus", "Ajustes",
+        "RAG Wizard", "Agent Console", "LangGraph", "Corpus", "Ajustes",
     ],
     on_change="rerun",
 )
@@ -944,6 +956,10 @@ if rag_tab.open:
 if agent_tab.open:
     with agent_tab:
         render_agent_console(AGENT_ENDPOINT, settings.ESTIMATE_API_KEY)
+
+if graph_tab.open:
+    with graph_tab:
+        render_graph_console(GRAPH_ENDPOINT, settings.ESTIMATE_API_KEY)
 
 with ajustes_tab:
     st.subheader("Ajustes")
