@@ -1,40 +1,80 @@
 import httpx
+import pytest
 from streamlit.testing.v1 import AppTest
 
+from graph_ui import _edited_estimate_modules, _modules_from_rows
 
-def test_graph_console_runs_and_renders_the_node_trace(monkeypatch):
+
+def test_structure_editor_rows_build_modules_without_losing_descriptions():
+    modules = _modules_from_rows(
+        [
+            {"module": "API", "task": "Authentication", "description": "Secure endpoints."},
+            {"module": "API", "task": "Orders", "description": ""},
+            {"module": "Web", "task": "Dashboard", "description": "Show metrics."},
+        ]
+    )
+
+    assert modules == [
+        {
+            "name": "API",
+            "tasks": [
+                {"name": "Authentication", "description": "Secure endpoints."},
+                {"name": "Orders", "description": None},
+            ],
+        },
+        {"name": "Web", "tasks": [{"name": "Dashboard", "description": "Show metrics."}]},
+    ]
+
+
+def test_final_hours_editor_rejects_negative_values():
+    estimate = {"modules": [{"name": "API", "tasks": [{"name": "Build", "estimated_hours": 20}]}]}
+
+    with pytest.raises(ValueError, match="between 0 and 20000"):
+        _edited_estimate_modules(
+            estimate,
+            [
+                {
+                    "module": "API",
+                    "task": "Build",
+                    "description": "",
+                    "estimated_hours": -1,
+                    "match": "matched",
+                }
+            ],
+        )
+
+
+def test_graph_console_starts_streaming_run_and_polls_progress(monkeypatch):
     calls = []
 
-    def post(url, **kwargs):
-        calls.append((url, kwargs))
+    def request(method, url, **kwargs):
+        calls.append((method, url, kwargs))
+        if method == "POST":
+            return httpx.Response(
+                202,
+                request=httpx.Request(method, url),
+                json={"estimation_id": "estimate-123", "state": "running"},
+            )
         return httpx.Response(
             200,
-            request=httpx.Request("POST", url),
+            request=httpx.Request(method, url),
             json={
                 "estimation_id": "estimate-123",
-                "status": "validated",
-                "checkpoint_backend": "postgres",
-                "estimate": {"total_hours": 120},
-                "requirements": ["Build an API."],
-                "components": [{"name": "API", "category": "backend"}],
-                "budget_matches": [],
-                "errors": [],
-                "trace": [
-                    {"node": "extract_requirements", "summary": "Extracted 1 requirements."}
-                ],
+                "state": "running",
+                "activity": [],
             },
         )
 
-    monkeypatch.setattr("graph_ui.httpx.post", post)
+    monkeypatch.setattr("graph_ui.httpx.request", request)
     app = AppTest.from_string(
         "from graph_ui import render_graph_console\n"
         "render_graph_console('http://test/v1/estimate/graph', 'test-key')"
     ).run()
-    app.button[1].click().run()
+    start = next(button for button in app.button if button.label == "Start estimation graph")
+    start.click().run()
 
     assert not app.exception
-    assert calls[0][0] == "http://test/v1/estimate/graph"
-    assert calls[0][1]["headers"] == {"X-API-Key": "test-key"}
-    assert calls[0][1]["json"]["estimation_id"]
-    assert any("120.0 hours" in item.value for item in app.metric)
-    assert any("extract_requirements" in item.value for item in app.markdown)
+    assert calls[0][0:2] == ("POST", "http://test/v1/estimate/graph/stream")
+    assert calls[0][2]["headers"] == {"X-API-Key": "test-key"}
+    assert any(url.endswith("/estimate-123/progress") for _method, url, _kwargs in calls)
+    assert any("Agents are working" in item.value for item in app.info)

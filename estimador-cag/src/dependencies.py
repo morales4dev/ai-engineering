@@ -5,13 +5,12 @@ from functools import lru_cache
 import anthropic
 import redis
 import structlog
+from fastapi import Request
 from openai import OpenAI
 
 from cache.semantic import EstimationSemanticCache
 from config import get_settings
 from generation.rag.chunking.base import Chunker
-from generation.rag.chunking.structural import JSONStructuralChunker
-from generation.rag.embedding.embedder import OpenAIEmbedder
 from generation.rag.chunking.strategies import (
     ContextualRetrievalChunker,
     FixedSizeChunker,
@@ -21,6 +20,8 @@ from generation.rag.chunking.strategies import (
     SemanticChunker,
     SentenceWindowChunker,
 )
+from generation.rag.chunking.structural import JSONStructuralChunker
+from generation.rag.embedding.embedder import OpenAIEmbedder
 from generation.rag.ingest_service import RagIngestService
 from generation.rag.retriever import SemanticRetriever
 from generation.rag.store.repository import ChunkStore
@@ -332,3 +333,8 @@ def get_session_store() -> SessionStore:
     """
     settings = get_settings()
     return SessionStore(max_turns=settings.MAX_CONVERSATION_TURNS)
+
+
+def get_graph_activity(request: Request):
+    """Return the process-local graph activity store initialized by the app lifespan."""
+    return request.app.state.graph_activity
