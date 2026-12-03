@@ -52,6 +52,9 @@ dependencies = [
     "transformers>=4.41,<5",
     "torch>=2.0",
     "torchvision>=0.15",
+    "langgraph>=1.2.24",
+    "langgraph-checkpoint-postgres>=3.2.1",
+    "logfire[fastapi,httpx]>=6.1.0",
 ]
 
 [tool.uv.sources]
