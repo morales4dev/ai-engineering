@@ -1246,25 +1246,35 @@ The agent requires `OPENAI_API_KEY`, an available OpenAI Responses model and
 the estimate API key. Persona text can adjust the agent's priorities, but the
 grounding and validation rules remain part of the system prompt.
 
-## Session 13 — Sequential LangGraph
+## Session 13 — Human-gated multi-agent LangGraph
 
-The **LangGraph** tab runs a five-node sequential flow inside the AI service:
-extract requirements, classify components, search historical budgets one at a
-time, calculate the estimate with the Session 12 median-plus-contingency tool,
-and validate the result. The protected `POST /v1/estimate/graph` endpoint leaves
-the existing estimation endpoints unchanged and returns the structured estimate,
-`status`, intermediate state, and a per-node execution trace.
+The **LangGraph** tab now runs the live Session 13 workflow inside the AI service:
+the classifier reformulates the transcript and judges complexity; the structure
+agent proposes modules and tasks; a human reviews that structure; LangGraph fans
+out one historical task-hours search per approved task; an agent optionally
+recovers doubtful matches; the analysis agent writes a reliability report; and a
+second human gate reviews hours and validates the estimate. A proposal agent can
+then draft a client-facing Markdown proposal. The existing estimate and RAG
+endpoints remain unchanged.
 
-The API uses the existing `DATABASE_URL` for LangGraph's Postgres checkpointer.
-On startup it creates the checkpointer tables in the same PostgreSQL database
-as the project data. For local API-only runs without a database URL, the graph
-uses an in-memory checkpointer. Set `LOGFIRE_TOKEN` to export the HTTP request
-and five node spans to Pydantic Logfire; the Streamlit trace remains available
-in the endpoint response either way.
+The graph API supports blocking `POST /v1/estimate/graph` and
+`POST /v1/estimate/graph/{id}/resume` calls, plus background start/resume
+endpoints ending in `/stream` and `/resume-stream`. The Streamlit console uses
+the streaming endpoints and polls `GET /v1/estimate/graph/{id}/progress` to show
+per-agent activity. Use the displayed estimation ID to reopen a run after
+refreshing Streamlit; graph state is persisted by the existing `DATABASE_URL`
+checkpointer. Without a database URL, the process-local memory checkpointer
+supports a run only for the lifetime of that API process. The activity feed is
+also process-local. `LOGFIRE_TOKEN` exports graph node spans to Pydantic Logfire.
 
-Start the existing PostgreSQL/API/Streamlit stack, open the **LangGraph** tab, and run
-the preloaded complex transcript. The full state and each node's summary appear
-with the result. Run the focused offline tests with:
+At gate 1, edit or add module/task rows before approving. At gate 2, complete or
+adjust task hours and optionally request a proposal. If a validated run was
+completed without a proposal, the console can draft one afterward and download
+it as Markdown. Proposal generation can be disabled with
+`GRAPH_PROPOSAL_ENABLED=false` to skip automatic drafting at gate 2; an
+explicit post-completion request remains available.
+
+Run the focused tests with:
 
 ```bash
 uv run pytest tests/test_graph.py tests/test_graph_endpoint.py tests/test_graph_ui.py

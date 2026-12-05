@@ -10,6 +10,7 @@ from psycopg import OperationalError
 from slowapi.errors import RateLimitExceeded
 
 from config import get_settings
+from generation.graph.activity import GraphActivityLog
 from generation.graph.build import build_graph
 from generation.graph.checkpointer import open_checkpointer
 from generation.graph.observability import configure_logfire
@@ -76,6 +77,7 @@ async def lifespan(app: FastAPI):
     log.info("application_started", environment=settings.APP_ENV)
     init_db()
     async with AsyncExitStack() as stack:
+        app.state.graph_activity = GraphActivityLog()
         if settings.DATABASE_URL:
             try:
                 checkpointer = await stack.enter_async_context(open_checkpointer())

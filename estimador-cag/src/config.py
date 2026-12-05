@@ -6,7 +6,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from utils import get_absolute_path
 
-
 ENV_FILE = f"{get_absolute_path()}/../.env"
 
 
@@ -66,6 +65,10 @@ class Settings(BaseSettings):
     # 4000 wrapper default leaves nothing for the JSON and the call truncates
     # (finish_reason='length'). A CAP, not a target.
     GENERATION_MAX_TOKENS: int = 64000
+    GRAPH_CLASSIFIER_MODEL: str = "gpt-4o-mini"
+    GRAPH_ANALYSIS_MODEL: str = "gpt-4o-mini"
+    GRAPH_PROPOSAL_MODEL: str = "gpt-4o"
+    GRAPH_PROPOSAL_ENABLED: bool = True
     # Retrieval knobs (locked defaults from the Session 9 articles).
     RETRIEVAL_TOP_K: int = 10
     RETRIEVAL_DISTANCE_THRESHOLD: float = 0.6

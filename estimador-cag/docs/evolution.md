@@ -1,6 +1,6 @@
 # Evolución del estimador-cag
 
-Cronología de cambios de producto/arquitectura, leída desde `main` y las ramas de trabajo (`pre-session-08`, `session_08_forense`, `session_09_forense`, `session-10/pre-work`, `session_10_forense`, `session-11/pre-work` y `session-12/pre-work` incluidas).
+Cronología de las funcionalidades y cambios de arquitectura del estimador-cag. La tabla registra cuándo se introdujo cada cambio, si sigue vigente y, cuando se retiró o sustituyó, en qué sesión ocurrió.
 
 | Columna | Significado |
 |---|---|
@@ -33,6 +33,8 @@ Nombres de evento (como en las ramas, salvo `v2` y `sesion-02`, que no fueron ra
 - `pre_sesion_11` — citación verificable por tarea y evaluación de generación con RAGAS (rama `session-11/pre-work`)
 - `pre_sesion_12` — agente manual de estimación completa por transcripción (rama `session-12/pre-work`)
 - `sesion_12_forense` — adaptación de `session_12_live`: Agent Console, perfiles guardados y flujo de dos fases integrado en el RAG Wizard
+- `pre_sesion_13` — grafo LangGraph secuencial de cinco nodos para estimar desde una transcripción (rama `session-13/pre-work`)
+- `sesion_13_forense` — adaptación de `session_13_live`: grafo multiagente con dos gates humanos, progreso en vivo y propuesta opcional
 
 No entra `session1/` (ejercicios sueltos, no son el estimador).
 
@@ -161,3 +163,14 @@ No entra `session1/` (ejercicios sueltos, no son el estimador).
 | sesion_12_forense          | [x]     | Selección de perfil en Agent Console y RAG Wizard: aplica modelo, esfuerzo, instrucciones y límites de búsqueda a las etapas compatibles |                    |
 | sesion_12_forense          | [x]     | Flujo agéntico de dos fases en el RAG Wizard: genera una estructura para revisión humana y recupera de nuevo solo tareas sin match, contradictorias o con baja fiabilidad |                    |
 | sesion_12_forense          | [x]     | Recuperación de horas basada en referencias históricas verificadas y cálculo determinista; conserva las tareas sin evidencia como pendientes y muestra la traza de búsqueda |                    |
+| pre_sesion_13              | []      | Grafo activo de cinco pasos: extrae requisitos, clasifica componentes, busca referencias históricas, calcula la estimación y valida el resultado. Los nodos de prework se conservan, pero quedan sin cablear | sesion_13_forense |
+| pre_sesion_13              | []      | `POST /v1/estimate/graph` síncrono devuelve el resultado terminal del grafo secuencial, estado, artefactos intermedios y traza por nodo | sesion_13_forense |
+| pre_sesion_13              | []      | Pestaña LangGraph de Streamlit para ejecutar el flujo secuencial y revisar su estimación y traza | sesion_13_forense |
+| pre_sesion_13              | [x]     | Checkpointer LangGraph con `DATABASE_URL` y `thread_id` por estimación; fallback `MemorySaver` sin base de datos |                    |
+| pre_sesion_13              | [x]     | Spans de observabilidad por nodo con Logfire cuando hay token configurado |                    |
+| sesion_13_forense          | [x]     | Grafo multiagente: clasifica complejidad y reformula el brief, genera módulos/tareas y pausa en un primer gate para que una persona edite y apruebe la estructura |                    |
+| sesion_13_forense          | [x]     | Tras aprobar la estructura, `Send` estima horas por tarea en paralelo reutilizando RAG; un join reutiliza la recuperación agéntica S12 para casos débiles y ensambla totales |                    |
+| sesion_13_forense          | [x]     | Agente de análisis informa confianza, cobertura y puntos débiles; un segundo gate permite revisar/completar horas, recalcula totales y fija el estado de validación |                    |
+| sesion_13_forense          | [x]     | Propuesta comercial opcional, generada desde una estimación validada en el grafo o bajo demanda después; Streamlit permite descargarla como Markdown |                    |
+| sesion_13_forense          | [x]     | API del grafo para inicio, resume, consulta de estado y ejecución en background con polling de actividad por agente; la actividad es local al proceso |                    |
+| sesion_13_forense          | [x]     | La pestaña LangGraph de Streamlit pasa al flujo de dos gates, muestra progreso en vivo, permite reabrir por ID y conserva Agent Console/RAG Wizard como opciones separadas |                    |
