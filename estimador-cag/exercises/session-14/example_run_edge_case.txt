@@ -1,0 +1,131 @@
+SESSION 14 — OFFLINE SUPERVISOR RUN (DETERMINISTIC STUBS)
+============================================================================
+ROUTING
+----------------------------------------------------------------------------
+1. supervisor -> requirements_extractor [llm] Offline demonstration follows the next legal dependency.
+2. supervisor -> budget_searcher [llm] Offline demonstration follows the next legal dependency.
+3. supervisor -> estimate_generator [llm] Offline demonstration follows the next legal dependency.
+4. supervisor -> coherence_validator [llm] Offline demonstration follows the next legal dependency.
+5. supervisor -> finish [llm] Offline demonstration follows the next legal dependency.
+
+HUMAN REVIEW
+----------------------------------------------------------------------------
+status: awaiting_human_review
+- confidence 0.0 is below the 0.60 threshold
+- only 0/4 components have a historical precedent
+
+DECISION
+----------------------------------------------------------------------------
+approve — offline demonstration
+
+FINAL STATE
+----------------------------------------------------------------------------
+status: validated
+confidence: 0.0
+estimate:
+{
+  "components": [
+    {
+      "name": "QKD telemetry distribution",
+      "reference_amounts": [],
+      "estimated_hours": 0.0,
+      "unbudgeted": true,
+      "category": "integration"
+    },
+    {
+      "name": "Custom COBOL customs integration",
+      "reference_amounts": [],
+      "estimated_hours": 0.0,
+      "unbudgeted": true,
+      "category": "integration"
+    },
+    {
+      "name": "High-volume monitoring portal",
+      "reference_amounts": [],
+      "estimated_hours": 0.0,
+      "unbudgeted": true,
+      "category": "backend"
+    },
+    {
+      "name": "Iris and HSM authentication",
+      "reference_amounts": [],
+      "estimated_hours": 0.0,
+      "unbudgeted": true,
+      "category": "security"
+    }
+  ],
+  "total_hours": 0.0,
+  "summary": "Calculated 0.0 hours across 4 components.",
+  "validation": {
+    "ok": false,
+    "issues": [
+      "QKD telemetry distribution: no historical reference.",
+      "Custom COBOL customs integration: no historical reference.",
+      "High-volume monitoring portal: no historical reference.",
+      "Iris and HSM authentication: no historical reference.",
+      "Total is non-positive or exceeds 20000 hours."
+    ],
+    "summary": "QKD telemetry distribution: no historical reference.; Custom COBOL customs integration: no historical reference.; High-volume monitoring portal: no historical reference.; Iris and HSM authentication: no historical reference.; Total is non-positive or exceeds 20000 hours."
+  }
+}
+
+AGENT CONTRIBUTIONS
+----------------------------------------------------------------------------
+[
+  {
+    "step": 1,
+    "agent": "requirements_extractor",
+    "action": "extract_requirements",
+    "tool": null,
+    "summary": "4 requirements extracted."
+  },
+  {
+    "step": 1,
+    "agent": "requirements_extractor",
+    "action": "classify_components",
+    "tool": null,
+    "summary": "4 components classified."
+  },
+  {
+    "step": 2,
+    "agent": "budget_searcher",
+    "action": "search_budgets",
+    "tool": "search_budgets",
+    "summary": "0 historical item(s) for QKD telemetry distribution."
+  },
+  {
+    "step": 2,
+    "agent": "budget_searcher",
+    "action": "search_budgets",
+    "tool": "search_budgets",
+    "summary": "0 historical item(s) for Custom COBOL customs integration."
+  },
+  {
+    "step": 2,
+    "agent": "budget_searcher",
+    "action": "search_budgets",
+    "tool": "search_budgets",
+    "summary": "0 historical item(s) for High-volume monitoring portal."
+  },
+  {
+    "step": 2,
+    "agent": "budget_searcher",
+    "action": "search_budgets",
+    "tool": "search_budgets",
+    "summary": "0 historical item(s) for Iris and HSM authentication."
+  },
+  {
+    "step": 3,
+    "agent": "estimate_generator",
+    "action": "calculate_estimate",
+    "tool": "calculate_estimate",
+    "summary": "Calculated 0.0 hours across 4 components."
+  },
+  {
+    "step": 4,
+    "agent": "coherence_validator",
+    "action": "validate_estimate",
+    "tool": "validate_estimate",
+    "summary": "QKD telemetry distribution: no historical reference.; Custom COBOL customs integration: no historical reference.; High-volume monitoring portal: no historical reference.; Iris and HSM authentication: "
+  }
+]

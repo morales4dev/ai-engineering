@@ -1280,3 +1280,45 @@ Run the focused tests with:
 uv run pytest tests/test_graph.py tests/test_graph_endpoint.py tests/test_graph_ui.py
 ```
 
+## Session 14 — Supervisor multi-agent estimation
+
+The **Supervisor** tab runs a separate multi-agent graph alongside the Session 13
+sequential graph. A model routes work between a requirements extractor, historical
+budget searcher, estimate generator, and coherence validator. The agents return
+partial updates to the Session 13 typed state; the supervisor records each routing
+decision and uses deterministic legality checks and a step limit.
+
+The flow reuses the existing Postgres checkpointer, with `s14:<estimation_id>` thread
+IDs to keep its checkpoints separate from Session 13. When PostgreSQL is unavailable,
+the app falls back to an in-memory checkpointer, which does not survive a service
+restart.
+
+Human review is triggered by low confidence, an estimate outside historical ranges,
+or insufficient historical grounding. The thresholds are configurable with
+`SUPERVISOR_CONFIDENCE_THRESHOLD` (default `0.6`) and
+`SUPERVISOR_MIN_GROUNDED_RATIO` (default `0.5`).
+
+The protected HTTP flow is:
+
+- `POST /v1/estimate/supervisor` to start a run.
+- `GET /v1/estimate/supervisor/{estimation_id}/state` to recover its state.
+- `POST /v1/estimate/supervisor/{estimation_id}/resume` with a decision of
+  `approve`, `adjust`, or `reject`.
+
+The Streamlit tab exposes the same review actions and displays routing history and
+agent contributions. All routes use the existing `X-API-Key` estimate authentication.
+
+Run the focused tests with:
+
+```bash
+uv run pytest tests/test_supervisor_graph.py tests/test_supervisor_endpoint.py tests/test_supervisor_ui.py -q
+```
+
+The [edge-case transcript](exercises/session-14/sample_transcript_edge_case.txt) is
+included with an [offline trace](exercises/session-14/example_run_edge_case.txt). The
+trace runs the real graph with deterministic model and retrieval stubs; it demonstrates
+the pause/resume contract, not a live model estimate. To generate another trace, run
+`uv run python scripts/run_supervisor_s14.py` and use `--out <new-file>` to save it to
+a path that does not already exist. Competition, extra sandboxing, and full tool-action
+auditing remain outside this exercise's required delivery.
+

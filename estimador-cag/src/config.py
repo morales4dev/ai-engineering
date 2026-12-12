@@ -103,6 +103,10 @@ class Settings(BaseSettings):
     # every request) — set them in .env to enable the endpoints.
     RETRIEVAL_API_KEY: str | None = None
     ESTIMATE_API_KEY: str | None = None
+    SUPERVISOR_ROUTER_MODEL: str = "gpt-4o-mini"
+    SUPERVISOR_MAX_STEPS: int = 8
+    SUPERVISOR_CONFIDENCE_THRESHOLD: float = 0.6
+    SUPERVISOR_MIN_GROUNDED_RATIO: float = 0.5
     APP_ENV: Literal["development", "staging", "production"] = "development"
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "DEBUG"
 

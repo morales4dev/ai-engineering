@@ -57,6 +57,12 @@ GraphNodeName = Literal[
     "analysis_agent",
     "human_gate_analysis",
     "proposal_agent",
+    "supervisor",
+    "requirements_extractor",
+    "budget_searcher",
+    "estimate_generator",
+    "coherence_validator",
+    "human_review_gate",
 ]
 
 
@@ -82,6 +88,6 @@ class EstimationState(TypedDict, total=False):
     analysis_report: dict
     proposal: str
     proposal_title: str
-    status: Literal["validated", "needs_review"] | None
-    errors: list[str]
+    status: Literal["validated", "needs_review", "rejected"] | None
+    errors: Annotated[list[str], operator.add]
     trace: Annotated[list[GraphStep], operator.add]
