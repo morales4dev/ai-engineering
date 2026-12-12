@@ -1,0 +1,20 @@
+Reunión de descubrimiento — Proyecto ORBITA
+Cliente: Consorcio de Estaciones Terrenas del Noroeste
+
+El cliente quiere una plataforma para recoger y distribuir telemetría de estaciones
+terrenas de satélite. El enlace debe usar distribución cuántica de claves (QKD) con
+hardware de un fabricante suizo; no tienen experiencia previa con ese SDK en C.
+
+También debe enviar partes de tráfico a Aduanas, cuyo mainframe COBOL de los años
+ochenta solo acepta ficheros de longitud fija por un canal FTP con formato propietario
+sin documentar. Solo tienen un PDF escaneado de 1994 y un contacto que se jubila pronto.
+
+El director técnico dice que es básicamente un formulario y cuatro pantallas y que
+podrían terminarlo dos personas en un par de meses. Cumplimiento advierte que el panel
+debe soportar picos de 400.000 eventos por segundo, cumplir SOC2 y estar disponible en
+seis idiomas. El consorcio tiene once miembros y el alcance probablemente crecerá.
+
+El login parece sencillo, pero requiere un driver propio de lectura de iris para lectores
+instalados y custodia de claves en un HSM certificado FIPS 140-2 nivel 3. El fabricante
+del driver cerró en 2019. El cliente no tiene métricas de carga ni especificaciones
+completas y aun así solicita una horquilla de coste para el comité.

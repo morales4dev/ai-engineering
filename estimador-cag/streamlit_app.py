@@ -25,6 +25,7 @@ from schemas.estimation import (  # noqa: E402
     OutputFormat,
     ProjectType,
 )
+from supervisor_ui import render_supervisor_console  # noqa: E402
 from wizard_ui import render_grounded_estimate, render_wizard  # noqa: E402
 
 st.set_page_config(
@@ -51,6 +52,7 @@ RAG_RUNS_ENDPOINT = f"{API_BASE_URL}/v1/estimate/runs"
 GROUNDED_ESTIMATE_ENDPOINT = f"{API_BASE_URL}/v1/estimate/from-transcript"
 AGENT_ENDPOINT = f"{API_BASE_URL}/v1/estimate/agent"
 GRAPH_ENDPOINT = f"{API_BASE_URL}/v1/estimate/graph"
+SUPERVISOR_ENDPOINT = f"{API_BASE_URL}/v1/estimate/supervisor"
 COMPARE_TIMEOUT_SECONDS = 600
 
 # Same six canned strings as data/test_queries.json. Hardcoded: they are demo
@@ -570,12 +572,13 @@ st.caption(
     rag_tab,
     agent_tab,
     graph_tab,
+    supervisor_tab,
     corpus_tab,
     ajustes_tab,
 ) = st.tabs(
     [
         "New estimation", "Conversational", "Recent", "Chunking Lab",
-        "RAG Wizard", "Agent Console", "LangGraph", "Corpus", "Ajustes",
+        "RAG Wizard", "Agent Console", "LangGraph", "Supervisor", "Corpus", "Ajustes",
     ],
     on_change="rerun",
 )
@@ -960,6 +963,10 @@ if agent_tab.open:
 if graph_tab.open:
     with graph_tab:
         render_graph_console(GRAPH_ENDPOINT, settings.ESTIMATE_API_KEY)
+
+if supervisor_tab.open:
+    with supervisor_tab:
+        render_supervisor_console(SUPERVISOR_ENDPOINT, settings.ESTIMATE_API_KEY)
 
 with ajustes_tab:
     st.subheader("Ajustes")
