@@ -2,6 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from utils import get_absolute_path
@@ -107,6 +108,10 @@ class Settings(BaseSettings):
     SUPERVISOR_MAX_STEPS: int = 8
     SUPERVISOR_CONFIDENCE_THRESHOLD: float = 0.6
     SUPERVISOR_MIN_GROUNDED_RATIO: float = 0.5
+    SUPERVISOR_COMPETITION_ENABLED: bool = False
+    SUPERVISOR_DIVERGENCE_PENALTY: float = Field(default=0.4, ge=0.0, le=1.0)
+    SUPERVISOR_PERSISTENCE_ENABLED: bool = False
+    SUPERVISOR_AUDIT_ARGS_PREVIEW_CHARS: int = Field(default=200, ge=1, le=4096)
     APP_ENV: Literal["development", "staging", "production"] = "development"
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "DEBUG"
 

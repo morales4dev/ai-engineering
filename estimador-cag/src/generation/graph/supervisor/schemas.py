@@ -16,3 +16,20 @@ class SupervisorDecision(BaseModel):
         "finish",
     ]
     reason: str = Field(min_length=1, max_length=500)
+
+
+class EstimateProposal(BaseModel):
+    stance: Literal["conservative", "aggressive"]
+    total_engineer_days: int = Field(ge=0)
+    assumptions: list[str] = Field(default_factory=list)
+    risks: list[str] = Field(default_factory=list)
+    reasoning: str
+
+
+class SynthesizedEstimate(BaseModel):
+    low: int = Field(ge=0)
+    high: int = Field(ge=0)
+    driving_assumptions: list[str] = Field(default_factory=list)
+    open_questions: list[str] = Field(default_factory=list)
+    confidence: Literal["low", "medium", "high"] = "medium"
+    reasoning: str

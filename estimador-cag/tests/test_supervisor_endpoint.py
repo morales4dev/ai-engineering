@@ -18,6 +18,13 @@ class FakeSnapshot:
             "validation": {"ok": False, "issues": ["No historical reference."]},
             "routing_history": [],
             "agent_contributions": [],
+            "proposals": [
+                {"stance": "conservative", "total_engineer_days": 20},
+                {"stance": "aggressive", "total_engineer_days": 10},
+            ],
+            "divergence": {"spread": 10, "ratio": 0.5, "level": "high"},
+            "synthesis": {"open_questions": ["Which systems need integration?"]},
+            "saved": {"ok": True, "storage": "in_memory_demo"},
             "status": "needs_review",
         }
         self.next = ("human_review_gate",) if paused else ()
@@ -70,6 +77,10 @@ def test_supervisor_start_resume_and_state_endpoints(monkeypatch):
     assert started.status_code == 200
     assert started.json()["status"] == "awaiting_human_review"
     assert started.json()["pending_review"]["reasons"] == ["Low confidence."]
+    assert len(started.json()["proposals"]) == 2
+    assert started.json()["divergence"]["level"] == "high"
+    assert started.json()["synthesis"]["open_questions"]
+    assert started.json()["saved"]["storage"] == "in_memory_demo"
     assert graph.calls[0][1] == {"configurable": {"thread_id": "s14:estimate-123"}}
 
     resumed = client.post(

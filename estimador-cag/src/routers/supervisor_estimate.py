@@ -76,6 +76,10 @@ def _build_run_state(estimation_id: str, snapshot, checkpoint_backend: str) -> S
         human_decision=values.get("human_decision"),
         routing_history=values.get("routing_history") or [],
         agent_contributions=values.get("agent_contributions") or [],
+        proposals=values.get("proposals") or [],
+        divergence=values.get("divergence"),
+        synthesis=values.get("synthesis"),
+        saved=values.get("saved"),
         errors=values.get("errors") or [],
     )
 
@@ -102,6 +106,7 @@ async def estimate_supervisor(
                 "trace": [],
                 "routing_history": [],
                 "agent_contributions": [],
+                "proposals": [],
             },
             config,
         )

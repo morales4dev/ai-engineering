@@ -100,7 +100,11 @@ async def lifespan(app: FastAPI):
             log.warning("graph_checkpointer_memory", reason="no_database_url")
             app.state.graph_checkpoint_backend = "memory"
         app.state.estimation_graph = build_graph(checkpointer)
-        app.state.supervisor_graph = build_supervisor_graph(checkpointer)
+        app.state.supervisor_graph = build_supervisor_graph(
+            checkpointer,
+            competitive=settings.SUPERVISOR_COMPETITION_ENABLED,
+            sandboxed=settings.SUPERVISOR_PERSISTENCE_ENABLED,
+        )
         configure_logfire(app)
         yield
         log.info("application_shutdown")

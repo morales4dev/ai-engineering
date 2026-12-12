@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NotRequired
 
 from typing_extensions import TypedDict
 
@@ -23,6 +23,10 @@ class AgentContribution(TypedDict):
     action: str
     tool: str | None
     summary: str
+    outcome: NotRequired[str]
+    args_digest: NotRequired[str | None]
+    duration_ms: NotRequired[int | None]
+    risk: NotRequired[str | None]
 
 
 class SupervisorState(EstimationState, total=False):
@@ -35,3 +39,8 @@ class SupervisorState(EstimationState, total=False):
     grounded_components: int
     review_reasons: list[str]
     human_decision: dict | None
+    proposals: list[dict]
+    divergence: dict | None
+    synthesis: dict | None
+    persist_requested: bool
+    saved: dict | None

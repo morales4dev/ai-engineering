@@ -30,6 +30,8 @@ def review_reasons(state: SupervisorState) -> list[str]:
     ratio = grounded / total if total else 0.0
     if ratio < settings.SUPERVISOR_MIN_GROUNDED_RATIO:
         reasons.append(f"only {grounded}/{total} components have a historical precedent")
+    if state.get("persist_requested"):
+        reasons.append("an irreversible save_estimate is queued; human approval is required")
     return reasons
 
 
