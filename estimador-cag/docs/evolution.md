@@ -35,6 +35,7 @@ Nombres de evento (como en las ramas, salvo `v2` y `sesion-02`, que no fueron ra
 - `sesion_12_forense` — adaptación de `session_12_live`: Agent Console, perfiles guardados y flujo de dos fases integrado en el RAG Wizard
 - `pre_sesion_13` — grafo LangGraph secuencial de cinco nodos para estimar desde una transcripción (rama `session-13/pre-work`)
 - `sesion_13_forense` — adaptación de `session_13_live`: grafo multiagente con dos gates humanos, progreso en vivo y propuesta opcional
+- `pre_sesion_14` — supervisor multiagente con herramientas acotadas por especialista y revisión humana (rama `session-14/pre-work`)
 
 No entra `session1/` (ejercicios sueltos, no son el estimador).
 
@@ -174,3 +175,8 @@ No entra `session1/` (ejercicios sueltos, no son el estimador).
 | sesion_13_forense          | [x]     | Propuesta comercial opcional, generada desde una estimación validada en el grafo o bajo demanda después; Streamlit permite descargarla como Markdown |                    |
 | sesion_13_forense          | [x]     | API del grafo para inicio, resume, consulta de estado y ejecución en background con polling de actividad por agente; la actividad es local al proceso |                    |
 | sesion_13_forense          | [x]     | La pestaña LangGraph de Streamlit pasa al flujo de dos gates, muestra progreso en vivo, permite reabrir por ID y conserva Agent Console/RAG Wizard como opciones separadas |                    |
+| pre_sesion_14              | [x]     | Supervisor coordina agentes especializados para extraer requisitos, buscar presupuestos, generar y validar la estimación; registra decisiones de enrutamiento y aplica comprobaciones de legalidad, fallback determinista y límite de pasos |                    |
+| pre_sesion_14              | [x]     | Acceso a herramientas acotado por especialidad: búsqueda, cálculo y validación usan solo su herramienta asignada; el extractor no recibe herramientas de negocio |                    |
+| pre_sesion_14              | [x]     | Gate de revisión humana pausa ante baja confianza, estimación fuera de rango o grounding insuficiente; permite aprobar, ajustar o rechazar y reanudar la ejecución |                    |
+| pre_sesion_14              | [x]     | API protegida para iniciar, recuperar estado y reanudar ejecuciones del supervisor; usa IDs `s14:` con el checkpointer compartido para aislar sus checkpoints del grafo secuencial |                    |
+| pre_sesion_14              | [x]     | Pestaña Supervisor de Streamlit para iniciar y recuperar ejecuciones, revisar/ajustar/aprobar/rechazar resultados y consultar el historial de rutas y contribuciones de agentes |                    |
