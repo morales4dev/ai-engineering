@@ -1305,6 +1305,11 @@ The protected HTTP flow is:
 - `POST /v1/estimate/supervisor/{estimation_id}/resume` with a decision of
   `approve`, `adjust`, or `reject`.
 
+Supervisor component estimates remain in engineer-hours. The estimate response retains
+`total_hours` and also exposes `total_engineer_hours` and `total_engineer_days`, with
+days rounded from hours at 8 hours per engineer-day. Streamlit presents engineer-days
+as the headline total and shows engineer-hours as supporting detail.
+
 The Streamlit tab exposes the same review actions and displays routing history and
 agent contributions. All routes use the existing `X-API-Key` estimate authentication.
 

@@ -9,6 +9,7 @@ import structlog
 
 from config import get_settings
 from dependencies import get_llm_wrapper
+from generation.graph.agents._common import engineer_effort_totals
 from generation.graph.nodes import (
     _CLASSIFY_PROMPT,
     _EXTRACT_PROMPT,
@@ -188,6 +189,7 @@ async def estimate_generator(state: SupervisorState) -> dict:
         }
         estimate = {
             **calculation,
+            **engineer_effort_totals(calculation["total_hours"]),
             "components": [
                 {
                     **item,
@@ -200,6 +202,7 @@ async def estimate_generator(state: SupervisorState) -> dict:
             "supervisor_agent_estimate_generator",
             components=len(estimate["components"]),
             total_hours=estimate["total_hours"],
+            total_engineer_days=estimate["total_engineer_days"],
         )
         return {
             "estimate": estimate,
@@ -215,7 +218,8 @@ async def estimate_generator(state: SupervisorState) -> dict:
             "trace": _trace(
                 "estimate_generator",
                 f"Estimated {estimate['total_hours']} hours across "
-                f"{len(estimate['components'])} components.",
+                f"{len(estimate['components'])} components "
+                f"({estimate['total_engineer_days']} engineer-days).",
             ),
         }
 

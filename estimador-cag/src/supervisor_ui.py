@@ -166,7 +166,12 @@ def render_supervisor_console(endpoint: str, api_key: str | None) -> None:
 
     estimate = result.get("estimate") or {}
     if estimate:
-        st.metric("Total effort", f"{estimate.get('total_hours', 0):,.1f} hours")
+        total_days = estimate.get("total_engineer_days")
+        if total_days is not None:
+            st.metric("Total effort", f"{total_days:,.0f} engineer-days")
+        total_hours = estimate.get("total_engineer_hours", estimate.get("total_hours"))
+        if total_hours is not None:
+            st.caption(f"Equivalent total: {total_hours:,.1f} engineer-hours (8 h/day).")
         st.json(estimate)
     st.subheader("Supervisor routing")
     for row in result.get("routing_history") or []:

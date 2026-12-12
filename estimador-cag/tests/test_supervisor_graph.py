@@ -92,6 +92,9 @@ async def test_supervisor_runs_specialists_in_order_and_records_each_route(monke
     )
 
     assert result["status"] == "validated"
+    assert result["estimate"]["total_hours"] == 115.0
+    assert result["estimate"]["total_engineer_hours"] == 115.0
+    assert result["estimate"]["total_engineer_days"] == 14
     assert [row["next_agent"] for row in result["routing_history"]] == [
         "requirements_extractor",
         "budget_searcher",
@@ -156,3 +159,41 @@ def test_review_reasons_include_low_confidence_range_and_missing_precedent(monke
     )
 
     assert len(reasons) == 3
+
+
+@pytest.mark.asyncio
+async def test_adjusted_estimate_recomputes_engineer_days(monkeypatch):
+    monkeypatch.setattr(
+        gate,
+        "get_settings",
+        lambda: SimpleNamespace(
+            SUPERVISOR_CONFIDENCE_THRESHOLD=0.5,
+            SUPERVISOR_MIN_GROUNDED_RATIO=0.5,
+        ),
+    )
+    monkeypatch.setattr(
+        gate,
+        "interrupt",
+        lambda _payload: {
+            "decision": "adjust",
+            "estimate_overrides": {"components": [{"name": "Supplier API", "estimated_hours": 40}]},
+        },
+    )
+
+    result = await gate.human_review_gate(
+        {
+            "confidence": 0.0,
+            "components": [{"name": "Supplier API"}],
+            "grounded_components": 0,
+            "estimate": {
+                "components": [{"name": "Supplier API", "estimated_hours": 100}],
+                "total_hours": 100.0,
+                "total_engineer_hours": 100.0,
+                "total_engineer_days": 13,
+            },
+        }
+    )
+
+    assert result["estimate"]["total_hours"] == 40.0
+    assert result["estimate"]["total_engineer_hours"] == 40.0
+    assert result["estimate"]["total_engineer_days"] == 5

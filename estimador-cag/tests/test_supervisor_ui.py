@@ -15,7 +15,11 @@ def test_supervisor_ui_starts_and_resumes_a_paused_run(monkeypatch):
                     "estimation_id": "estimate-123",
                     "state": "completed",
                     "status": "validated",
-                    "estimate": {"total_hours": 120},
+                    "estimate": {
+                        "total_hours": 120,
+                        "total_engineer_hours": 120,
+                        "total_engineer_days": 15,
+                    },
                     "routing_history": [],
                     "agent_contributions": [],
                 },
@@ -30,9 +34,17 @@ def test_supervisor_ui_starts_and_resumes_a_paused_run(monkeypatch):
                 "pending_review": {
                     "reasons": ["Low confidence."],
                     "confidence": 0.3,
-                    "estimate": {"total_hours": 120},
+                    "estimate": {
+                        "total_hours": 120,
+                        "total_engineer_hours": 120,
+                        "total_engineer_days": 15,
+                    },
                 },
-                "estimate": {"total_hours": 120},
+                "estimate": {
+                    "total_hours": 120,
+                    "total_engineer_hours": 120,
+                    "total_engineer_days": 15,
+                },
                 "routing_history": [],
                 "agent_contributions": [],
             },
@@ -58,3 +70,4 @@ def test_supervisor_ui_starts_and_resumes_a_paused_run(monkeypatch):
     assert calls[1][0].endswith("/estimate-123/resume")
     assert calls[1][1]["json"]["decision"] == "approve"
     assert any("Estimate validated." == item.value for item in app.success)
+    assert any("15 engineer-days" in item.value for item in app.metric)
