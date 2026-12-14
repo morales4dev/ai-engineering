@@ -42,7 +42,7 @@ def _stub_backend():
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run the manual estimation agent.")
     parser.add_argument("transcript", type=Path, help="Meeting transcript in a UTF-8 text file.")
-    parser.add_argument("--model", default="gpt-5", help="OpenAI model (default: gpt-5).")
+    parser.add_argument("--model", default="gpt-6.1-terra", help="OpenAI model (default: gpt-6.1-terra).")
     parser.add_argument(
         "--effort",
         choices=["minimal", "low", "medium", "high"],

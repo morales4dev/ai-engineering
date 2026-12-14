@@ -114,7 +114,7 @@ async def run_agent(
     transcript: str,
     *,
     wrapper: LLMWrapper,
-    model: str = "gpt-5",
+    model: str = "gpt-6.1-terra",
     reasoning_effort: ReasoningEffort = "medium",
     max_iterations: int = 10,
     retrieval_backend: RetrievalBackend = real_retrieval,

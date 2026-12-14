@@ -56,8 +56,8 @@ class Settings(BaseSettings):
     # model is enough. Generation reasons over retrieved budgets, so it uses the
     # strongest model with high reasoning effort. Both go through LLMWrapper.
     # Not in MODEL_KEYS: Ajustes cannot switch these until session_10.
-    REFORMULATION_MODEL: str = "gpt-5-mini"
-    GENERATION_MODEL: str = "gpt-5"
+    REFORMULATION_MODEL: str = "gpt-6-luna"
+    GENERATION_MODEL: str = "gpt-6.1-terra"
     # "high" drives a deeper, more consistent module→task decomposition (the S09
     # article used "medium"; we raise it for the granular modular breakdown).
     GENERATION_REASONING_EFFORT: Literal["minimal", "low", "medium", "high"] = "high"
