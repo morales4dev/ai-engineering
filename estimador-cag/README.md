@@ -66,6 +66,13 @@ Streamlit still runs on the host (not inside Compose):
 uv run streamlit run streamlit_app.py          # New / Conversational / Recent / Chunking Lab — API must be up
 ```
 
+### Strict local deployment
+
+For the separate-container setup with Streamlit as the only host-published
+service, use [`docs/deployment-local.md`](docs/deployment-local.md) and
+`docker-compose.production.yml`. The development Compose above remains
+unchanged and continues to publish FastAPI, Redis, and Postgres for debugging.
+
 ## Logs
 
 ### History

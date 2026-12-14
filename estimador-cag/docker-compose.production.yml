@@ -1,0 +1,79 @@
+# Strict local deployment: Streamlit is the only host entry point.
+# Run from estimador-cag/ so the default Compose project and named volumes
+# match docker-compose.yml. Never run both Compose configurations together.
+
+services:
+  streamlit:
+    build:
+      context: .
+      dockerfile: Dockerfile.streamlit
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?Set AI_SERVICE_TOKEN in .env}
+      ESTIMATOR_API_BASE_URL: http://ai-service:8000
+      ESTIMATE_API_KEY: ${ESTIMATE_API_KEY:-}
+      RETRIEVAL_API_KEY: ${RETRIEVAL_API_KEY:-}
+    depends_on:
+      ai-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ai-service:
+    build: .
+    env_file:
+      - .env
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?Set AI_SERVICE_TOKEN in .env}
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/estimator
+      CATALOG_PATH: /app/data/catalog/catalog.yaml
+      INGESTION_DATA_ROOT: /app/data/seed
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000
+    restart: unless-stopped
+
+  redis:
+    image: redis/redis-stack:7.4.0-v0
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: estimator
+    shm_size: 1gb
+    command: >
+      postgres
+      -c shared_buffers=512MB
+      -c effective_cache_size=1536MB
+      -c work_mem=64MB
+      -c maintenance_work_mem=512MB
+      -c max_parallel_maintenance_workers=2
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d estimator"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+  postgres_data:

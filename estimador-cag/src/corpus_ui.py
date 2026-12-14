@@ -5,6 +5,8 @@ import json
 import httpx
 import streamlit as st
 
+from service_auth import service_headers
+
 
 def render_corpus(base_url: str, api_key: str | None) -> None:
     st.subheader("Corpus / index")
@@ -12,7 +14,7 @@ def render_corpus(base_url: str, api_key: str | None) -> None:
     if not api_key:
         st.error("Configure ESTIMATE_API_KEY to manage the corpus.")
         return
-    headers = {"X-API-Key": api_key}
+    headers = service_headers({"X-API-Key": api_key})
     endpoint = f"{base_url}/embeddings/index"
     try:
         response = httpx.get(f"{endpoint}/stats", headers=headers, timeout=15)

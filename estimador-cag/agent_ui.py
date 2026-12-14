@@ -7,13 +7,15 @@ import base64
 import httpx
 import streamlit as st
 
+from service_auth import service_headers
+
 
 def _request(method: str, url: str, api_key: str, **kwargs):
     try:
         response = httpx.request(
             method,
             url,
-            headers={"X-API-Key": api_key},
+            headers=service_headers({"X-API-Key": api_key}),
             timeout=httpx.Timeout(600, connect=10),
             **kwargs,
         )

@@ -141,11 +141,12 @@ class FakeLLMWrapper:
 def no_provider_keys():
     """Tests do not see the machine .env keys."""
     settings = get_settings()
-    saved = settings.OPENAI_API_KEY, settings.ANTHROPIC_API_KEY
+    saved = settings.OPENAI_API_KEY, settings.ANTHROPIC_API_KEY, settings.AI_SERVICE_TOKEN
     settings.OPENAI_API_KEY = None
     settings.ANTHROPIC_API_KEY = None
+    settings.AI_SERVICE_TOKEN = None
     yield
-    settings.OPENAI_API_KEY, settings.ANTHROPIC_API_KEY = saved
+    settings.OPENAI_API_KEY, settings.ANTHROPIC_API_KEY, settings.AI_SERVICE_TOKEN = saved
 
 
 @pytest.fixture

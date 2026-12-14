@@ -9,6 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from generation.rag.schemas import GroundedEstimate
+from service_auth import service_headers
 
 
 def render_grounded_estimate(endpoint: str, api_key: str | None) -> None:
@@ -32,7 +33,7 @@ def render_grounded_estimate(endpoint: str, api_key: str | None) -> None:
             try:
                 with st.spinner("Generating grounded estimate..."):
                     response = httpx.post(
-                        endpoint, headers={"X-API-Key": api_key},
+                        endpoint, headers=service_headers({"X-API-Key": api_key}),
                         json={"transcript": transcript.strip()},
                         timeout=httpx.Timeout(600, connect=10),
                     )
@@ -195,7 +196,7 @@ def render_wizard(endpoint: str, api_key: str | None) -> None:
     def request(method: str, url: str, payload: dict | None = None, timeout: int = 60):
         try:
             response = httpx.request(
-                method, url, headers={"X-API-Key": api_key},
+                method, url, headers=service_headers({"X-API-Key": api_key}),
                 json=payload, timeout=httpx.Timeout(timeout, connect=10),
             )
             response.raise_for_status()

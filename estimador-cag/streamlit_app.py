@@ -25,6 +25,7 @@ from schemas.estimation import (  # noqa: E402
     OutputFormat,
     ProjectType,
 )
+from service_auth import service_headers  # noqa: E402
 from supervisor_ui import render_supervisor_console  # noqa: E402
 from wizard_ui import render_grounded_estimate, render_wizard  # noqa: E402
 
@@ -293,6 +294,7 @@ def _post_with_phase_wait(
         try:
             box["response"] = httpx.post(
                 url,
+                headers=service_headers(),
                 json=json,
                 data=data,
                 files=files,
@@ -355,7 +357,11 @@ def _show_http_error(exc: httpx.HTTPStatusError) -> None:
 
 def _create_session() -> str | None:
     try:
-        response = httpx.post(SESSIONS_ENDPOINT, timeout=httpx.Timeout(15.0, connect=5.0))
+        response = httpx.post(
+            SESSIONS_ENDPOINT,
+            headers=service_headers(),
+            timeout=httpx.Timeout(15.0, connect=5.0),
+        )
         response.raise_for_status()
         session_id = response.json().get("session_id")
     except httpx.HTTPStatusError as exc:
@@ -448,6 +454,7 @@ def _inspect_session(session_id: str) -> None:
         with st.spinner("Inspecting session…"):
             response = httpx.get(
                 f"{SESSIONS_ENDPOINT}/{session_id}",
+                headers=service_headers(),
                 timeout=httpx.Timeout(15.0, connect=5.0),
             )
     except httpx.HTTPError as exc:
@@ -758,7 +765,11 @@ with history_tab:
     st.subheader("Recent estimations")
     st.caption("Loaded from GET /api/v1/estimations. Reopen uses GET /api/v1/estimations/{id}.")
     try:
-        listing = httpx.get(HISTORY_ENDPOINT, timeout=httpx.Timeout(15.0, connect=5.0))
+        listing = httpx.get(
+            HISTORY_ENDPOINT,
+            headers=service_headers(),
+            timeout=httpx.Timeout(15.0, connect=5.0),
+        )
         listing.raise_for_status()
         items = listing.json().get("items") or []
     except httpx.HTTPStatusError as exc:
@@ -794,6 +805,7 @@ with history_tab:
             try:
                 detail = httpx.get(
                     f"{HISTORY_ENDPOINT}/{estimation_id}",
+                    headers=service_headers(),
                     timeout=httpx.Timeout(15.0, connect=5.0),
                 )
                 detail.raise_for_status()
@@ -879,6 +891,7 @@ with lab_tab:
                 with st.spinner(f"Comparing (timeout {COMPARE_TIMEOUT_SECONDS}s)…"):
                     response = httpx.post(
                         COMPARE_ENDPOINT,
+                        headers=service_headers(),
                         json=payload,
                         timeout=httpx.Timeout(float(COMPARE_TIMEOUT_SECONDS), connect=10.0),
                     )
@@ -896,7 +909,9 @@ with lab_tab:
     st.caption("GET /embeddings/comparisons · reopen does not run compare again.")
     try:
         listing = httpx.get(
-            COMPARISONS_ENDPOINT, timeout=httpx.Timeout(15.0, connect=5.0)
+            COMPARISONS_ENDPOINT,
+            headers=service_headers(),
+            timeout=httpx.Timeout(15.0, connect=5.0),
         )
         listing.raise_for_status()
         comparisons = listing.json().get("items") or []
@@ -937,6 +952,7 @@ with lab_tab:
             try:
                 detail = httpx.get(
                     f"{COMPARISONS_ENDPOINT}/{comparison_id}",
+                    headers=service_headers(),
                     timeout=httpx.Timeout(15.0, connect=5.0),
                 )
                 detail.raise_for_status()
@@ -978,7 +994,9 @@ with ajustes_tab:
 
     try:
         catalog_resp = httpx.get(
-            CONFIG_ENDPOINT, timeout=httpx.Timeout(15.0, connect=5.0)
+            CONFIG_ENDPOINT,
+            headers=service_headers(),
+            timeout=httpx.Timeout(15.0, connect=5.0),
         )
         catalog_resp.raise_for_status()
         catalog = catalog_resp.json()
@@ -1046,6 +1064,7 @@ with ajustes_tab:
             try:
                 put = httpx.put(
                     CONFIG_ENDPOINT,
+                    headers=service_headers(),
                     json={"models": payload},
                     timeout=httpx.Timeout(15.0, connect=5.0),
                 )
@@ -1073,7 +1092,9 @@ with ajustes_tab:
     try:
         retrieval_resp = httpx.get(
             RETRIEVAL_CONFIG_ENDPOINT,
-            headers={"X-API-Key": settings.ESTIMATE_API_KEY or ""},
+            headers=service_headers(
+                {"X-API-Key": settings.ESTIMATE_API_KEY or ""}
+            ),
             timeout=httpx.Timeout(15.0, connect=5.0),
         )
         retrieval_resp.raise_for_status()
@@ -1188,7 +1209,9 @@ with ajustes_tab:
                 put = httpx.put(
                     RETRIEVAL_CONFIG_ENDPOINT,
                     json=updates,
-                    headers={"X-API-Key": settings.ESTIMATE_API_KEY or ""},
+                    headers=service_headers(
+                        {"X-API-Key": settings.ESTIMATE_API_KEY or ""}
+                    ),
                     timeout=httpx.Timeout(15.0, connect=5.0),
                 )
                 put.raise_for_status()

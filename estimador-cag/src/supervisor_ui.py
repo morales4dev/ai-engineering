@@ -10,6 +10,8 @@ from uuid import uuid4
 import httpx
 import streamlit as st
 
+from service_auth import service_headers
+
 _SAMPLE_PATH = (
     Path(__file__).resolve().parent.parent
     / "exercises"
@@ -19,7 +21,7 @@ _SAMPLE_PATH = (
 
 
 def _headers(api_key: str | None) -> dict[str, str]:
-    return {"X-API-Key": api_key} if api_key else {}
+    return service_headers({"X-API-Key": api_key} if api_key else None)
 
 
 def _show_request_error(exc: httpx.HTTPStatusError) -> None:

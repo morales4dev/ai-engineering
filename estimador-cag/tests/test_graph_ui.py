@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import httpx
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -46,6 +48,10 @@ def test_final_hours_editor_rejects_negative_values():
 
 def test_graph_console_starts_streaming_run_and_polls_progress(monkeypatch):
     calls = []
+    monkeypatch.setattr(
+        "service_auth.get_settings",
+        lambda: SimpleNamespace(AI_SERVICE_TOKEN="service-secret"),
+    )
 
     def request(method, url, **kwargs):
         calls.append((method, url, kwargs))
@@ -75,6 +81,9 @@ def test_graph_console_starts_streaming_run_and_polls_progress(monkeypatch):
 
     assert not app.exception
     assert calls[0][0:2] == ("POST", "http://test/v1/estimate/graph/stream")
-    assert calls[0][2]["headers"] == {"X-API-Key": "test-key"}
+    assert calls[0][2]["headers"] == {
+        "X-API-Key": "test-key",
+        "X-Service-Token": "service-secret",
+    }
     assert any(url.endswith("/estimate-123/progress") for _method, url, _kwargs in calls)
     assert any("Agents are working" in item.value for item in app.info)

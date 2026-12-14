@@ -104,6 +104,7 @@ class Settings(BaseSettings):
     # every request) — set them in .env to enable the endpoints.
     RETRIEVAL_API_KEY: str | None = None
     ESTIMATE_API_KEY: str | None = None
+    AI_SERVICE_TOKEN: str | None = None
     SUPERVISOR_ROUTER_MODEL: str = "gpt-4o-mini"
     SUPERVISOR_MAX_STEPS: int = 8
     SUPERVISOR_CONFIDENCE_THRESHOLD: float = 0.6

@@ -1,8 +1,10 @@
+import secrets
 from contextlib import AsyncExitStack, asynccontextmanager
 from uuid import uuid4
 
 import structlog
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from langgraph.checkpoint.memory import MemorySaver
 from psycopg import OperationalError
 
@@ -118,6 +120,45 @@ app = FastAPI(
     redoc_url="/redoc",
     lifespan=lifespan,
 )
+
+SERVICE_TOKEN_HEADER = "X-Service-Token"
+SERVICE_TOKEN_EXEMPT_PATHS = frozenset(
+    {
+        "/health",
+        "/docs",
+        "/docs/oauth2-redirect",
+        "/redoc",
+        "/openapi.json",
+    }
+)
+
+
+@app.middleware("http")
+async def service_token_middleware(request: Request, call_next):
+    """Require the internal service token on every route except liveness and docs."""
+    expected = get_settings().AI_SERVICE_TOKEN
+    if (
+        not expected
+        or request.method == "OPTIONS"
+        or request.url.path in SERVICE_TOKEN_EXEMPT_PATHS
+    ):
+        return await call_next(request)
+
+    provided = request.headers.get(SERVICE_TOKEN_HEADER)
+    if not provided or not secrets.compare_digest(provided, expected):
+        structlog.get_logger().warning(
+            "service_token_rejected",
+            path=request.url.path,
+            method=request.method,
+            reason="missing" if not provided else "mismatch",
+        )
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Missing or invalid service token."},
+            headers={"WWW-Authenticate": SERVICE_TOKEN_HEADER},
+        )
+
+    return await call_next(request)
 
 # CORS is off on purpose. Streamlit calls from Python, not a browser.
 # Wildcard origins plus credentials is invalid CORS — Starlette would echo
