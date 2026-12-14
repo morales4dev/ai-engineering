@@ -26,6 +26,63 @@ def _show_request_error(exc: httpx.HTTPStatusError) -> None:
     st.error(f"Service returned {exc.response.status_code}: {exc.response.text}")
 
 
+def _render_competition(result: dict, estimate: dict) -> None:
+    estimate_range = estimate.get("range")
+    if estimate_range:
+        st.subheader("Competition range")
+        st.metric(
+            "Conservative ↔ aggressive",
+            f"{estimate_range['low']}–{estimate_range['high']} engineer-days",
+        )
+        divergence = result.get("divergence") or {}
+        if divergence:
+            st.caption(
+                f"Estimator spread: {divergence.get('spread', 0)} days "
+                f"({divergence.get('level', 'unknown')} divergence)."
+            )
+        for heading, key in (
+            ("Driving assumptions", "driving_assumptions"),
+            ("Open questions", "open_questions"),
+        ):
+            items = estimate.get(key) or []
+            if items:
+                st.markdown(f"**{heading}**")
+                for item in items:
+                    st.write(f"- {item}")
+
+    proposals = result.get("proposals") or []
+    if proposals:
+        with st.expander("Competing proposals", expanded=True):
+            for proposal in proposals:
+                st.markdown(
+                    f"**{proposal.get('stance', 'estimator').title()}:** "
+                    f"{proposal.get('total_engineer_days')} engineer-days"
+                )
+                if proposal.get("assumptions"):
+                    st.write("Assumptions:", proposal["assumptions"])
+                if proposal.get("risks"):
+                    st.write("Risks:", proposal["risks"])
+                if proposal.get("reasoning"):
+                    st.caption(proposal["reasoning"])
+
+
+def _render_agent_contributions(rows: list[dict]) -> None:
+    for row in rows:
+        outcome = row.get("outcome")
+        label = {
+            "denied": "DENIED",
+            "deferred": "DEFERRED",
+            "error": "ERROR",
+        }.get(outcome, outcome or "recorded")
+        irreversible = " · IRREVERSIBLE" if row.get("tool") == "save_estimate" else ""
+        st.write(
+            f"{row.get('agent', 'agent')} · {row.get('action', 'action')} "
+            f"· {label}{irreversible} · {row.get('summary', '')}"
+        )
+    with st.expander("Raw action audit"):
+        st.json(rows)
+
+
 def _resume(
     endpoint: str,
     api_key: str | None,
@@ -166,8 +223,27 @@ def render_supervisor_console(endpoint: str, api_key: str | None) -> None:
 
     estimate = result.get("estimate") or {}
     if estimate:
-        st.metric("Total effort", f"{estimate.get('total_hours', 0):,.1f} hours")
+        total_days = estimate.get("total_engineer_days")
+        if total_days is not None:
+            st.metric("Total effort", f"{total_days:,.0f} engineer-days")
+        total_hours = estimate.get("total_engineer_hours", estimate.get("total_hours"))
+        if total_hours is not None:
+            st.caption(f"Equivalent total: {total_hours:,.1f} engineer-hours (8 h/day).")
         st.json(estimate)
+        _render_competition(result, estimate)
+
+    saved = result.get("saved")
+    if saved:
+        if saved.get("ok"):
+            st.info(
+                "The approved save action completed in the in-memory demo sink; "
+                "this is not durable database persistence."
+            )
+        else:
+            st.warning(
+                f"Save action {saved.get('error', 'not completed')}: {saved.get('summary', '')}"
+            )
+
     st.subheader("Supervisor routing")
     for row in result.get("routing_history") or []:
         st.markdown(
@@ -175,4 +251,4 @@ def render_supervisor_console(endpoint: str, api_key: str | None) -> None:
             f"[{row.get('source')}] — {row.get('reason')}"
         )
     with st.expander("Agent contributions"):
-        st.json(result.get("agent_contributions") or [])
+        _render_agent_contributions(result.get("agent_contributions") or [])

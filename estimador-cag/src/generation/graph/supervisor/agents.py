@@ -9,6 +9,7 @@ import structlog
 
 from config import get_settings
 from dependencies import get_llm_wrapper
+from generation.graph.agents._common import engineer_effort_totals
 from generation.graph.nodes import (
     _CLASSIFY_PROMPT,
     _EXTRACT_PROMPT,
@@ -16,6 +17,8 @@ from generation.graph.nodes import (
     RequirementsExtraction,
 )
 from generation.graph.state import BudgetMatch, Component, GraphNodeName, GraphStep
+from generation.graph.supervisor.competition import COMPETITION_GRAPH, compute_divergence
+from generation.graph.supervisor.sandbox import ActionRequest, execute_guarded
 from generation.graph.supervisor.state import AgentContribution, SupervisorState
 
 log = structlog.get_logger()
@@ -35,6 +38,76 @@ def _contribution(
 
 def _trace(node: GraphNodeName, summary: str) -> list[GraphStep]:
     return [{"node": node, "summary": summary}]
+
+
+def _competition_brief(state: SupervisorState, estimate: dict) -> str:
+    lines = ["Components and historical reference budgets (engineer-hours):"]
+    for component in state.get("components") or []:
+        references = _references_for(component["name"], state.get("budget_matches") or [])
+        reference_text = ", ".join(f"{hours:.0f}h" for hours in references)
+        lines.append(
+            f"- {component['name']} [{component['category']}]: "
+            f"{reference_text or 'no historical references'}"
+        )
+    lines.append(
+        f"\nGrounded base estimate: {estimate.get('total_engineer_days')} engineer-days "
+        f"({estimate.get('total_engineer_hours')} engineer-hours)."
+    )
+    return "\n".join(lines)
+
+
+async def competitive_estimate_generator(state: SupervisorState) -> dict:
+    """Keep the grounded estimate and add a parallel range competition."""
+    base = await estimate_generator(state)
+    competition = await COMPETITION_GRAPH.ainvoke(
+        {"brief": _competition_brief(state, base["estimate"])}
+    )
+    proposals = competition.get("proposals") or []
+    divergence = competition.get("divergence") or compute_divergence(proposals)
+    synthesis = competition.get("synthesis") or {}
+
+    estimate = dict(base["estimate"])
+    if synthesis:
+        estimate["range"] = {
+            "low": synthesis["low"],
+            "high": synthesis["high"],
+            "unit": "engineer-days",
+        }
+        estimate["open_questions"] = synthesis.get("open_questions") or []
+        estimate["driving_assumptions"] = synthesis.get("driving_assumptions") or []
+        estimate["competition_confidence"] = synthesis.get("confidence")
+
+    contributions = list(base.get("agent_contributions") or [])
+    for proposal in proposals:
+        contributions.append(
+            _contribution(
+                state,
+                "estimate_generator",
+                f"competition_{proposal.get('stance')}",
+                None,
+                f"{proposal.get('stance')} proposal: "
+                f"{proposal.get('total_engineer_days')} engineer-days.",
+            )
+        )
+    if synthesis:
+        contributions.append(
+            _contribution(
+                state,
+                "estimate_generator",
+                "competition_synthesis",
+                None,
+                f"Range {synthesis.get('low')}..{synthesis.get('high')} engineer-days; "
+                f"divergence {divergence.get('ratio')} ({divergence.get('level')}).",
+            )
+        )
+    return {
+        **base,
+        "estimate": estimate,
+        "proposals": proposals,
+        "divergence": divergence,
+        "synthesis": synthesis,
+        "agent_contributions": contributions,
+    }
 
 
 async def requirements_extractor(state: SupervisorState) -> dict:
@@ -188,6 +261,7 @@ async def estimate_generator(state: SupervisorState) -> dict:
         }
         estimate = {
             **calculation,
+            **engineer_effort_totals(calculation["total_hours"]),
             "components": [
                 {
                     **item,
@@ -200,6 +274,7 @@ async def estimate_generator(state: SupervisorState) -> dict:
             "supervisor_agent_estimate_generator",
             components=len(estimate["components"]),
             total_hours=estimate["total_hours"],
+            total_engineer_days=estimate["total_engineer_days"],
         )
         return {
             "estimate": estimate,
@@ -215,7 +290,8 @@ async def estimate_generator(state: SupervisorState) -> dict:
             "trace": _trace(
                 "estimate_generator",
                 f"Estimated {estimate['total_hours']} hours across "
-                f"{len(estimate['components'])} components.",
+                f"{len(estimate['components'])} components "
+                f"({estimate['total_engineer_days']} engineer-days).",
             ),
         }
 
@@ -248,6 +324,11 @@ async def coherence_validator(state: SupervisorState) -> dict:
         grounded_ratio = grounded / total if total else 0.0
         issues = validation["issues"]
         confidence = max(0.0, min(1.0, 0.6 * grounded_ratio - 0.1 * len(issues)))
+        divergence = state.get("divergence") or {}
+        divergence_ratio = float(divergence.get("ratio") or 0.0)
+        if divergence_ratio > 0:
+            penalty = get_settings().SUPERVISOR_DIVERGENCE_PENALTY * min(divergence_ratio, 1.0)
+            confidence = max(0.0, confidence - penalty)
         out_of_range = any("outside the reference range" in issue for issue in issues)
         status = "validated" if validation["ok"] else "needs_review"
         validated_estimate = {**estimate, "validation": validation}
@@ -284,4 +365,28 @@ async def coherence_validator(state: SupervisorState) -> dict:
         }
         if issues:
             update["errors"] = issues
+        if get_settings().SUPERVISOR_PERSISTENCE_ENABLED:
+            update["persist_requested"] = True
         return update
+
+
+async def persistence_agent(state: SupervisorState) -> dict:
+    """Run the one guarded save action after the human-review gate."""
+    estimation_id = state.get("estimation_id")
+    request = ActionRequest(
+        agent="persistence_agent",
+        tool="save_estimate",
+        args={
+            "estimation_id": estimation_id,
+            "estimate": state.get("estimate") or {},
+        },
+        estimation_id=estimation_id,
+        step=int(state.get("supervisor_steps") or 0),
+    )
+    saved, contribution = await execute_guarded(request, state)
+    log.info(
+        "supervisor_agent_persistence",
+        estimation_id=estimation_id,
+        outcome=contribution["outcome"],
+    )
+    return {"saved": saved, "agent_contributions": [contribution]}

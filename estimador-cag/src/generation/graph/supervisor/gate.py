@@ -7,6 +7,7 @@ import structlog
 from langgraph.types import interrupt
 
 from config import get_settings
+from generation.graph.agents._common import engineer_effort_totals
 from generation.graph.supervisor.state import SupervisorState
 
 log = structlog.get_logger()
@@ -29,6 +30,8 @@ def review_reasons(state: SupervisorState) -> list[str]:
     ratio = grounded / total if total else 0.0
     if ratio < settings.SUPERVISOR_MIN_GROUNDED_RATIO:
         reasons.append(f"only {grounded}/{total} components have a historical precedent")
+    if state.get("persist_requested"):
+        reasons.append("an irreversible save_estimate is queued; human approval is required")
     return reasons
 
 
@@ -58,10 +61,11 @@ async def human_review_gate(state: SupervisorState) -> dict:
         estimate = {**estimate, **overrides}
         components = estimate.get("components") or []
         if components:
-            estimate["total_hours"] = round(
-                sum(float(component.get("estimated_hours") or 0) for component in components),
-                1,
+            total_hours = sum(
+                float(component.get("estimated_hours") or 0) for component in components
             )
+            estimate["total_hours"] = round(total_hours, 1)
+            estimate.update(engineer_effort_totals(total_hours))
 
     status = "rejected" if action == "reject" else "validated"
     with logfire.span("gate: human_review"):

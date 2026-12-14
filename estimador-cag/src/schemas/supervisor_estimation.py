@@ -52,4 +52,8 @@ class SupervisorRunState(BaseModel):
     human_decision: dict | None = None
     routing_history: list[dict] = Field(default_factory=list)
     agent_contributions: list[dict] = Field(default_factory=list)
+    proposals: list[dict] = Field(default_factory=list)
+    divergence: dict | None = None
+    synthesis: dict | None = None
+    saved: dict | None = None
     errors: list[str] = Field(default_factory=list)

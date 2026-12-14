@@ -8,6 +8,13 @@ HOURS_PER_DAY = 8.0
 LOW_RELIABILITY = 0.35
 
 
+def engineer_effort_totals(total_hours: float) -> dict[str, float | int]:
+    return {
+        "total_engineer_hours": round(total_hours, 1),
+        "total_engineer_days": round(total_hours / HOURS_PER_DAY),
+    }
+
+
 def modules_from_structure(structure: dict | None) -> list[dict]:
     modules = []
     for module in (structure or {}).get("modules") or []:
@@ -54,8 +61,7 @@ def recompute_estimate_totals(modules: list[dict]) -> dict:
         else ("low" if grounded == 0 else "medium")
     )
     return {
-        "total_engineer_hours": round(total_hours, 1),
-        "total_engineer_days": round(total_hours / HOURS_PER_DAY),
+        **engineer_effort_totals(total_hours),
         "grounded_task_ratio": ratio,
         "confidence": confidence,
     }

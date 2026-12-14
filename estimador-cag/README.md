@@ -1305,13 +1305,41 @@ The protected HTTP flow is:
 - `POST /v1/estimate/supervisor/{estimation_id}/resume` with a decision of
   `approve`, `adjust`, or `reject`.
 
+Supervisor component estimates remain in engineer-hours. The estimate response retains
+`total_hours` and also exposes `total_engineer_hours` and `total_engineer_days`, with
+days rounded from hours at 8 hours per engineer-day. Streamlit presents engineer-days
+as the headline total and shows engineer-hours as supporting detail.
+
 The Streamlit tab exposes the same review actions and displays routing history and
 agent contributions. All routes use the existing `X-API-Key` estimate authentication.
+
+Session 14 Live additions are opt-in. Set `SUPERVISOR_COMPETITION_ENABLED=true` to
+run independent conservative and aggressive estimators, synthesize an engineer-day
+range, and account for proposal divergence in confidence. Set
+`SUPERVISOR_PERSISTENCE_ENABLED=true` to queue an irreversible `save_estimate` action:
+it is deferred until human approval, checked against agent grants and the current run
+ID, and recorded with redacted audit metadata. The demonstration sink is in memory;
+it is not durable persistence or an operating-system sandbox.
+
+Supervisor configuration reference:
+
+| Setting | Default | Meaning |
+|---|---:|---|
+| `SUPERVISOR_COMPETITION_ENABLED` | `false` | Enables the conservative/aggressive proposal competition and synthesized engineer-day range. |
+| `SUPERVISOR_DIVERGENCE_PENALTY` | `0.4` | Maximum confidence reduction from proposal divergence, scaled by the divergence ratio capped at `1.0`. Must be between `0.0` and `1.0`. |
+| `SUPERVISOR_PERSISTENCE_ENABLED` | `false` | Enables the guarded `save_estimate` demo action after human approval. Its sink is in memory, not durable storage. |
+| `SUPERVISOR_AUDIT_ARGS_PREVIEW_CHARS` | `200` | Maximum characters shown for redacted tool arguments in audit logs. Must be between `1` and `4096`; the digest is logged separately. |
+
+The three additional discovery transcripts are in
+[`exercises/session-14/edge_cases/`](exercises/session-14/edge_cases/). Minimal
+failure-mode reproductions for router non-convergence, parallel state collisions, and
+resuming with a different checkpoint thread are in
+[`exercises/session-14/failure_modes/`](exercises/session-14/failure_modes/).
 
 Run the focused tests with:
 
 ```bash
-uv run pytest tests/test_supervisor_graph.py tests/test_supervisor_endpoint.py tests/test_supervisor_ui.py -q
+uv run pytest tests/test_supervisor_graph.py tests/test_supervisor_endpoint.py tests/test_supervisor_ui.py tests/test_supervisor_failure_modes.py -q
 ```
 
 The [edge-case transcript](exercises/session-14/sample_transcript_edge_case.txt) is
@@ -1319,6 +1347,9 @@ included with an [offline trace](exercises/session-14/example_run_edge_case.txt)
 trace runs the real graph with deterministic model and retrieval stubs; it demonstrates
 the pause/resume contract, not a live model estimate. To generate another trace, run
 `uv run python scripts/run_supervisor_s14.py` and use `--out <new-file>` to save it to
-a path that does not already exist. Competition, extra sandboxing, and full tool-action
-auditing remain outside this exercise's required delivery.
+a path that does not already exist. The [competition trace](exercises/session-14/example_run_competition.txt)
+and [approved-save trace](exercises/session-14/example_run_persistence.txt) show the two
+opt-in paths with deterministic stubs. Use `--compete` to exercise the two-estimator
+range, and `--persist --decision approve` to demonstrate the approved in-memory save
+action.
 
